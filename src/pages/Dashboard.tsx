@@ -702,7 +702,7 @@ export default function Dashboard() {
                     label="Active listings"
                     onClick={() => navigate('/listings')}
                   />
-                  <StatCard icon={Clock} value={pendingListings} label="Pending review" />
+                  <StatCard icon={Clock} value={pendingListings} label="Awaiting review" />
                   <StatCard icon={CreditCard} value={deals.length} label="Escrow deals" onClick={() => document.getElementById('deals-section')?.scrollIntoView({ behavior: 'smooth' })} />
                   <StatCard icon={Calendar} value={newBookings} label="New bookings" />
                 </>
@@ -1152,7 +1152,7 @@ export default function Dashboard() {
                                   : property.status === 'active'
                                   ? 'Listed'
                                   : property.status === 'pending_review'
-                                  ? 'Under review'
+                                  ? 'Awaiting review'
                                   : property.status.replace(/_/g, ' ')}
                               </span>
 

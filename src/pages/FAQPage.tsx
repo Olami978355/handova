@@ -73,7 +73,7 @@ const faqs = [
     questions: [
       {
         q: 'How do I list my property on Handova?',
-        a: 'Create an account, complete NIN verification, then click "List Property" on your dashboard. You will be asked to provide property details, upload photos and videos, set your price, and add house rules. Your listing will be reviewed and approved within 24 hours if you are verified.'
+        a: 'Create an account, complete NIN verification, then click "List Property" on your dashboard. You will be asked to provide property details, upload photos and videos, set your price, and add house rules. Listings from verified individual accounts may be published immediately. Company listings and other submissions requiring checks are sent for review before publication. You can track your listing status from your dashboard. Review times may vary.'
       },
       {
         q: 'What is NIN verification and why is it required?',

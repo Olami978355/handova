@@ -223,8 +223,8 @@ export const useListingForm = (propertyId?: string) => {
       if (status === 'pending_review') {
         await supabase.from('notifications').insert({
           user_id: user.id, // In a real app, you'd target moderators
-          title: 'Listing Submitted',
-          body: `Your listing "${data.title}" has been submitted and is under review.`,
+          title: 'Listing received',
+          body: `Your listing "${data.title}" has been received. You can check its publication status from your dashboard.`,
           type: 'listing_status',
         });
       }
