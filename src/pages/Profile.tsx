@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   User, Shield, Mail, Phone, Camera,
@@ -33,7 +33,14 @@ export default function Profile() {
   const [uploadLoading, setUploadLoading] = useState(false);
   const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
   const [pendingAvatarPreview, setPendingAvatarPreview] = useState<string | null>(null);
-  const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
+
+  useEffect(() => {
+    return () => {
+      if (pendingAvatarPreview) URL.revokeObjectURL(pendingAvatarPreview);
+    };
+  }, [pendingAvatarPreview]);
+  const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'error'>('idle');
+  const usernameCheckId = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('profile');
@@ -88,16 +95,34 @@ export default function Profile() {
   };
 
   const checkUsername = async (value: string) => {
+    const requestId = ++usernameCheckId.current;
     const cleaned = value.toLowerCase().trim();
-    if (!cleaned) { setUsernameStatus('idle'); return; }
-    if (!/^[a-z0-9_]{3,20}$/.test(cleaned)) { setUsernameStatus('invalid'); return; }
-    if (cleaned === profile?.username) { setUsernameStatus('idle'); return; }
+
+    if (!cleaned || cleaned === profile?.username) {
+      setUsernameStatus('idle');
+      return;
+    }
+
+    if (!/^[a-z0-9_]{3,20}$/.test(cleaned)) {
+      setUsernameStatus('invalid');
+      return;
+    }
+
     setUsernameStatus('checking');
-    const { data } = await supabase
+
+    const { data, error: usernameError } = await supabase
       .from('profiles')
       .select('id')
       .eq('username', cleaned)
       .maybeSingle();
+
+    if (requestId !== usernameCheckId.current) return;
+
+    if (usernameError) {
+      setUsernameStatus('error');
+      return;
+    }
+
     setUsernameStatus(data ? 'taken' : 'available');
   };
 
@@ -110,6 +135,21 @@ export default function Profile() {
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || loading) return;
+
+    const usernameChanged = formData.username !== (profile?.username || '');
+    if (usernameChanged && formData.username.trim() && usernameStatus !== 'available') {
+      setError(
+        usernameStatus === 'checking'
+          ? 'Please wait while we check your username.'
+          : usernameStatus === 'taken'
+          ? 'That username is already in use.'
+          : usernameStatus === 'error'
+          ? 'We could not verify that username. Please try again.'
+          : 'Please enter a valid, available username.'
+      );
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setSuccess(null);
@@ -137,17 +177,25 @@ export default function Profile() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !user) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Photo must be less than 5MB');
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setError('Choose a JPG, PNG or WebP image.');
       return;
     }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Photo must be 5MB or smaller.');
+      return;
+    }
+
     setError(null);
+    setSuccess(null);
     setPendingAvatarFile(file);
     setPendingAvatarPreview(URL.createObjectURL(file));
   };
 
   const cancelAvatarSelect = () => {
-    if (pendingAvatarPreview) URL.revokeObjectURL(pendingAvatarPreview);
     setPendingAvatarFile(null);
     setPendingAvatarPreview(null);
   };
@@ -159,12 +207,19 @@ export default function Profile() {
     setSuccess(null);
 
     try {
-      const fileExt = pendingAvatarFile.name.split('.').pop();
+      const fileExt = pendingAvatarFile.type === 'image/png'
+        ? 'png'
+        : pendingAvatarFile.type === 'image/webp'
+        ? 'webp'
+        : 'jpg';
       const filePath = `${user.id}/avatar.${fileExt}`;
 
       const { error: uploadError } = await supabase.storage
         .from('avatars')
-        .upload(filePath, pendingAvatarFile, { upsert: true });
+        .upload(filePath, pendingAvatarFile, {
+          upsert: true,
+          contentType: pendingAvatarFile.type,
+        });
 
       if (uploadError) throw uploadError;
 
@@ -184,7 +239,6 @@ export default function Profile() {
 
       if (!result.success) throw new Error(result.error?.message || 'Failed to save');
       setSuccess('Photo updated successfully');
-      if (pendingAvatarPreview) URL.revokeObjectURL(pendingAvatarPreview);
       setPendingAvatarFile(null);
       setPendingAvatarPreview(null);
     } catch (err: unknown) {
@@ -201,7 +255,7 @@ export default function Profile() {
 
   return (
     <div
-      className="min-h-screen bg-ink page-with-tabs"
+      className="min-h-screen min-w-0 bg-ink"
       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
     >
       {/* Header */}
@@ -216,83 +270,47 @@ export default function Profile() {
             </button>
             <h1 className="text-[18px] font-bold text-paper">Account Settings</h1>
           </div>
-          <button
-            onClick={handleSignOut}
-            className="flex items-center gap-2 text-[13px] font-semibold text-paper/40 hover:text-danger transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">Sign Out</span>
-          </button>
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-5 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="max-w-6xl mx-auto w-full min-w-0 px-4 sm:px-5 lg:px-8 py-5 sm:py-7">
+        <nav aria-label="Account settings" className="lg:hidden mb-5 -mx-1">
+          <div className="flex gap-2 overflow-x-auto px-1 pb-2">
+            {tabs.map(({ id, icon: Icon, label }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                aria-current={activeTab === id ? 'page' : undefined}
+                className={`flex flex-shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2.5 text-[12px] font-semibold transition-colors ${
+                  activeTab === id
+                    ? 'border-gold/40 bg-gold/10 text-gold'
+                    : 'border-white/8 bg-[#111419] text-paper/55'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </nav>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-7">
 
           {/* ── Sidebar ── */}
-          <div className="lg:col-span-1 space-y-4">
+          <div className="lg:col-span-1 space-y-4 order-2 lg:order-1 min-w-0">
 
             {/* Profile card */}
             <div className="bg-slate/20 border border-white/6 rounded-2xl p-5">
-              {/* Avatar */}
+              {/* Profile identity avatar */}
               <div className="flex flex-col items-center text-center mb-5">
-                <div className="relative mb-3">
-                  <div className="w-20 h-20 bg-gold rounded-2xl overflow-hidden flex items-center justify-center text-paper text-[24px] font-black">
-                    {(formData.avatarUrl || profile?.avatar_url) ? (
-                      <img
-                        src={formData.avatarUrl || profile?.avatar_url}
-                        alt=""
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      (profile?.full_name || 'U').charAt(0).toUpperCase()
-                    )}
-                    {uploadLoading && (
-                      <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                        <Loader2 className="w-5 h-5 text-paper animate-spin" />
-                      </div>
-                    )}
-                  </div>
-                  <label className="absolute -bottom-1.5 -right-1.5 w-7 h-7 bg-gold rounded-xl flex items-center justify-center cursor-pointer hover:bg-gold-dark transition-colors">
-                    <Camera className="w-3.5 h-3.5 text-ink" />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleAvatarSelect}
-                    />
-                  </label>
+                <div className="w-20 h-20 mb-3 rounded-2xl bg-gold/15 border border-gold/20 overflow-hidden flex items-center justify-center text-gold text-[24px] font-bold">
+                  {(formData.avatarUrl || profile?.avatar_url) ? (
+                    <img src={formData.avatarUrl || profile?.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+                  ) : (
+                    (profile?.full_name || 'U').charAt(0).toUpperCase()
+                  )}
                 </div>
-
-                {pendingAvatarPreview && (
-                  <div className="w-full mb-4 p-3 bg-white/4 border border-white/8 rounded-xl">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 border border-white/10">
-                        <img src={pendingAvatarPreview} alt="Preview" className="w-full h-full object-cover" />
-                      </div>
-                      <p className="text-[11px] text-paper/50 flex-1 text-left">New photo selected</p>
-                    </div>
-                    <div className="flex gap-2 mt-3">
-                      <button
-                        type="button"
-                        onClick={cancelAvatarSelect}
-                        disabled={uploadLoading}
-                        className="flex-1 py-2 rounded-lg text-[12px] font-semibold text-paper/50 hover:bg-white/5 transition-colors disabled:opacity-40"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={confirmAvatarUpload}
-                        disabled={uploadLoading}
-                        className="flex-1 py-2 rounded-lg text-[12px] font-bold bg-gold text-black hover:bg-gold-dark transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5"
-                      >
-                        {uploadLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                        Upload
-                      </button>
-                    </div>
-                  </div>
-                )}
                 <h3 className="text-[15px] font-bold text-paper">{profile?.full_name}</h3>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-[11px] text-paper/35 capitalize">{profile?.role}</span>
@@ -316,7 +334,7 @@ export default function Profile() {
               </div>
 
               {/* Nav tabs */}
-              <div className="space-y-1">
+              <div className="hidden lg:block space-y-1">
                 {tabs.map(({ id, icon: Icon, label }) => (
                   <button
                     key={id}
@@ -388,8 +406,8 @@ export default function Profile() {
           </div>
 
           {/* ── Main content ── */}
-          <div className="lg:col-span-2">
-            <div className="bg-slate/20 border border-white/6 rounded-2xl p-5 lg:p-6">
+          <div className="lg:col-span-2 order-1 lg:order-2 min-w-0">
+            <div className="bg-[#111419] border border-white/[0.07] rounded-xl sm:rounded-2xl p-4 sm:p-5 lg:p-7">
               <AnimatePresence mode="wait">
 
                 {/* Profile tab */}
@@ -417,7 +435,46 @@ export default function Profile() {
                       </div>
                     )}
 
-                    <form onSubmit={handleUpdateProfile} className="space-y-4">
+                    <form onSubmit={handleUpdateProfile} className="space-y-5">
+                      <section className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-gold/10 flex items-center justify-center text-gold text-2xl font-bold">
+                            {(pendingAvatarPreview || formData.avatarUrl || profile?.avatar_url) ? (
+                              <img src={pendingAvatarPreview || formData.avatarUrl || profile?.avatar_url || ''} alt="Profile photo preview" className="h-full w-full object-cover" />
+                            ) : (
+                              (profile?.full_name || formData.fullName || 'U').charAt(0).toUpperCase()
+                            )}
+                            {uploadLoading && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+                                <Loader2 className="h-5 w-5 animate-spin text-white" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-sm font-semibold text-paper">Profile photo</h3>
+                            <p className="mt-1 text-xs leading-relaxed text-paper/40">Use a clear photo so people can recognise your profile. JPG, PNG or WebP, up to 5MB.</p>
+                            <label className={`mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gold/30 bg-gold/10 px-3.5 py-2.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/15 ${uploadLoading ? 'pointer-events-none opacity-50' : ''}`}>
+                              <Camera className="h-4 w-4" />
+                              {pendingAvatarFile ? 'Choose a different photo' : 'Choose photo'}
+                              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploadLoading} onChange={handleAvatarSelect} />
+                            </label>
+                          </div>
+                        </div>
+                        {pendingAvatarPreview && (
+                          <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.07] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-xs text-paper/55">New photo selected. Upload it to apply the change.</p>
+                            <div className="flex gap-2 sm:shrink-0">
+                              <button type="button" onClick={cancelAvatarSelect} disabled={uploadLoading} className="flex-1 rounded-lg border border-white/10 px-4 py-2.5 text-xs font-semibold text-paper/60 transition-colors hover:bg-white/5 disabled:opacity-40 sm:flex-none">
+                                Cancel
+                              </button>
+                              <button type="button" onClick={confirmAvatarUpload} disabled={uploadLoading} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2.5 text-xs font-bold text-ink transition-colors hover:bg-gold-dark disabled:opacity-50 sm:flex-none">
+                                {uploadLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                                {uploadLoading ? 'Uploading�' : 'Upload photo'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </section>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[12px] font-semibold text-paper/40 uppercase tracking-wider mb-2">
@@ -450,8 +507,7 @@ export default function Profile() {
                               className="w-full pl-11 pr-4 py-3.5 bg-white/5 border border-white/10 rounded-xl text-[14px] text-paper placeholder:text-paper/25 focus:outline-none focus:border-gold transition-colors"
                             />
                           </div>
-                        </div>
-                          <div className="flex items-center gap-2 mt-2">
+                          <div className="flex items-center gap-2 mt-3">
                             <button
                               type="button"
                               role="switch"
@@ -469,6 +525,7 @@ export default function Profile() {
                             </button>
                             <span className="text-[11px] text-paper/40">Show my phone number on my public profile</span>
                           </div>
+                        </div>
                       </div>
 
                       <div>
@@ -496,7 +553,10 @@ export default function Profile() {
                           <p className="text-[11px] text-danger mt-1.5">Username already taken</p>
                         )}
                         {usernameStatus === 'invalid' && (
-                          <p className="text-[11px] text-danger mt-1.5">3-20 characters, lowercase letters, numbers, underscore only</p>
+                          <p className="text-[11px] text-danger mt-1.5">3–20 characters; lowercase letters, numbers and underscores only.</p>
+                        )}
+                        {usernameStatus === 'error' && (
+                          <p className="text-[11px] text-danger mt-1.5">We couldn't check availability. Please try again.</p>
                         )}
                       </div>
                       {/* Bio */}
