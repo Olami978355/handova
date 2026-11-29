@@ -274,6 +274,82 @@ export default function Profile() {
       </div>
 
       <div className="max-w-6xl mx-auto w-full min-w-0 px-4 sm:px-5 lg:px-8 py-5 sm:py-7">
+        {/* Profile cover and identity */}
+        <section className="mb-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111419]">
+          <div className="relative h-28 sm:h-36 bg-gradient-to-r from-[#302713] via-[#1b1b1b] to-[#111419]">
+            <div className="absolute inset-0 bg-gradient-to-t from-[#111419]/50 to-transparent" />
+            <div className="absolute bottom-4 left-5 text-[10px] font-semibold uppercase tracking-[0.24em] text-gold/70">
+              Handova
+            </div>
+          </div>
+          <div className="px-4 pt-5 pb-5 sm:px-6">
+                      <section className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-gold/30 bg-gold/10 ring-4 ring-[#111419] flex items-center justify-center text-gold text-2xl font-bold">
+                            {(pendingAvatarPreview || formData.avatarUrl || profile?.avatar_url) ? (
+                              <img src={pendingAvatarPreview || formData.avatarUrl || profile?.avatar_url || ''} alt="Profile photo preview" className="h-full w-full object-cover" />
+                            ) : (
+                              (profile?.full_name || formData.fullName || 'U').charAt(0).toUpperCase()
+                            )}
+                            {uploadLoading && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+                                <Loader2 className="h-5 w-5 animate-spin text-white" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-4">
+                              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-paper">
+                                {formData.fullName || profile?.full_name || 'Your profile'}
+                              </h2>
+                              {(formData.username || profile?.username) && (
+                                <p className="mt-1 text-sm text-paper/45">
+                                  @{formData.username || profile?.username}
+                                </p>
+                              )}
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold capitalize text-paper/65">
+                                  {profile?.role || 'Account'}
+                                </span>
+                                {profile?.verification_status === 'verified' && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-gold/25 bg-gold/10 px-2.5 py-1 text-[11px] font-semibold text-gold">
+                                    <CheckCircle className="h-3 w-3" /> Verified
+                                  </span>
+                                )}
+                              </div>
+                              {(profile?.agent_id || profile?.landlord_id) && (
+                                <p className="mt-2 text-[10px] font-mono text-paper/35">
+                                  ID: {profile.agent_id || profile.landlord_id}
+                                </p>
+                              )}
+                            </div>
+                            <h3 className="text-sm font-semibold text-paper">Profile photo</h3>
+                            <p className="mt-1 text-xs leading-relaxed text-paper/40">Use a clear photo so people can recognise your profile. JPG, PNG or WebP, up to 5MB.</p>
+                            <label className={`mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gold/30 bg-gold/10 px-3.5 py-2.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/15 ${uploadLoading ? 'pointer-events-none opacity-50' : ''}`}>
+                              <Camera className="h-4 w-4" />
+                              {pendingAvatarFile ? 'Choose a different photo' : 'Choose photo'}
+                              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploadLoading} onChange={handleAvatarSelect} />
+                            </label>
+                          </div>
+                        </div>
+                        {pendingAvatarPreview && (
+                          <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.07] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-xs text-paper/55">New photo selected. Upload it to apply the change.</p>
+                            <div className="flex gap-2 sm:shrink-0">
+                              <button type="button" onClick={cancelAvatarSelect} disabled={uploadLoading} className="flex-1 rounded-lg border border-white/10 px-4 py-2.5 text-xs font-semibold text-paper/60 transition-colors hover:bg-white/5 disabled:opacity-40 sm:flex-none">
+                                Cancel
+                              </button>
+                              <button type="button" onClick={confirmAvatarUpload} disabled={uploadLoading} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2.5 text-xs font-bold text-ink transition-colors hover:bg-gold-dark disabled:opacity-50 sm:flex-none">
+                                {uploadLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                                {uploadLoading ? 'Uploading…' : 'Upload photo'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </section>
+          </div>
+        </section>
+
         <nav aria-label="Account settings" className="lg:hidden mb-5 -mx-1">
           <div className="flex gap-2 overflow-x-auto px-1 pb-2">
             {tabs.map(({ id, icon: Icon, label }) => (
@@ -302,37 +378,6 @@ export default function Profile() {
 
             {/* Profile card */}
             <div className="bg-slate/20 border border-white/6 rounded-2xl p-5">
-              {/* Profile identity avatar */}
-              <div className="flex flex-col items-center text-center mb-5">
-                <div className="w-20 h-20 mb-3 rounded-2xl bg-gold/15 border border-gold/20 overflow-hidden flex items-center justify-center text-gold text-[24px] font-bold">
-                  {(formData.avatarUrl || profile?.avatar_url) ? (
-                    <img src={formData.avatarUrl || profile?.avatar_url} alt="Profile" className="w-full h-full object-cover" />
-                  ) : (
-                    (profile?.full_name || 'U').charAt(0).toUpperCase()
-                  )}
-                </div>
-                <h3 className="text-[15px] font-bold text-paper">{profile?.full_name}</h3>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[11px] text-paper/35 capitalize">{profile?.role}</span>
-                  {profile?.verification_status === 'verified' && (
-                    <>
-                      <span className="text-paper/15">Â·</span>
-                      <span className="text-[11px] text-gold flex items-center gap-0.5">
-                        <CheckCircle className="w-3 h-3" /> Verified
-                      </span>
-                    </>
-                  )}
-                </div>
-                {/* Platform ID */}
-                {(profile?.agent_id || profile?.landlord_id) && (
-                  <div className="mt-2 px-3 py-1 bg-white/4 border border-white/8 rounded-lg">
-                    <span className="text-[10px] font-mono text-paper/35">
-                      {profile.agent_id || profile.landlord_id}
-                    </span>
-                  </div>
-                )}
-              </div>
-
               {/* Nav tabs */}
               <div className="hidden lg:block space-y-1">
                 {tabs.map(({ id, icon: Icon, label }) => (
@@ -436,45 +481,7 @@ export default function Profile() {
                     )}
 
                     <form onSubmit={handleUpdateProfile} className="space-y-5">
-                      <section className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4 sm:p-5">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-gold/10 flex items-center justify-center text-gold text-2xl font-bold">
-                            {(pendingAvatarPreview || formData.avatarUrl || profile?.avatar_url) ? (
-                              <img src={pendingAvatarPreview || formData.avatarUrl || profile?.avatar_url || ''} alt="Profile photo preview" className="h-full w-full object-cover" />
-                            ) : (
-                              (profile?.full_name || formData.fullName || 'U').charAt(0).toUpperCase()
-                            )}
-                            {uploadLoading && (
-                              <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-                                <Loader2 className="h-5 w-5 animate-spin text-white" />
-                              </div>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <h3 className="text-sm font-semibold text-paper">Profile photo</h3>
-                            <p className="mt-1 text-xs leading-relaxed text-paper/40">Use a clear photo so people can recognise your profile. JPG, PNG or WebP, up to 5MB.</p>
-                            <label className={`mt-3 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gold/30 bg-gold/10 px-3.5 py-2.5 text-xs font-semibold text-gold transition-colors hover:bg-gold/15 ${uploadLoading ? 'pointer-events-none opacity-50' : ''}`}>
-                              <Camera className="h-4 w-4" />
-                              {pendingAvatarFile ? 'Choose a different photo' : 'Choose photo'}
-                              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploadLoading} onChange={handleAvatarSelect} />
-                            </label>
-                          </div>
-                        </div>
-                        {pendingAvatarPreview && (
-                          <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.07] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-xs text-paper/55">New photo selected. Upload it to apply the change.</p>
-                            <div className="flex gap-2 sm:shrink-0">
-                              <button type="button" onClick={cancelAvatarSelect} disabled={uploadLoading} className="flex-1 rounded-lg border border-white/10 px-4 py-2.5 text-xs font-semibold text-paper/60 transition-colors hover:bg-white/5 disabled:opacity-40 sm:flex-none">
-                                Cancel
-                              </button>
-                              <button type="button" onClick={confirmAvatarUpload} disabled={uploadLoading} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2.5 text-xs font-bold text-ink transition-colors hover:bg-gold-dark disabled:opacity-50 sm:flex-none">
-                                {uploadLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                                {uploadLoading ? 'Uploading…' : 'Upload photo'}
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </section>
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[12px] font-semibold text-paper/40 uppercase tracking-wider mb-2">
@@ -658,7 +665,7 @@ export default function Profile() {
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.2 }}
                   >
-                    <><PayoutSettings /><CompanyInspectionFee /></>
+                    <><PayoutSettings />{profile?.role === 'company' && <CompanyInspectionFee />}</>
                   </motion.div>
                 )}
 
