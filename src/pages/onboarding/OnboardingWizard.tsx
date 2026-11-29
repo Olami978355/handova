@@ -556,11 +556,10 @@ export default function OnboardingWizard() {
                           <Shield className="w-4 h-4 text-gold flex-shrink-0 mt-0.5" />
                           <div>
                             <p className="text-[12px] font-semibold text-gold mb-1">
-                              Get verified for instant listing approval
+                              Complete identity review for listing eligibility
                             </p>
                             <p className="text-[11px] text-paper/40 leading-relaxed">
-                              Submit your NIN and ID. Verified landlords go live immediately.
-                              Unverified listings wait for moderator review.
+                              Submit your NIN and one supporting government-issued ID. Once approved, eligible listings can go live; listings awaiting review are sent to moderators.
                             </p>
                           </div>
                         </div>
@@ -592,7 +591,7 @@ export default function OnboardingWizard() {
                         <FeatureBullet text="Your 10% commission is calculated automatically" />
                         <FeatureBullet text="Get your RE Agent ID after verification" />
                         <FeatureBullet text="Build your public portfolio page" />
-                        <FeatureBullet text="LASRERA ID display for Lagos agents" />
+                        <FeatureBullet text="Optional LASRERA credential display for Lagos agents" />
                       </div>
 
                       <div className="border-t border-white/5 pt-5">
@@ -603,7 +602,7 @@ export default function OnboardingWizard() {
                               Verification required to list properties
                             </p>
                             <p className="text-[11px] text-paper/40 leading-relaxed">
-                              Submit your NIN, Business Registration, and optional LASRERA ID.
+                              Submit your NIN and one supporting government-issued ID. LASRERA is optional for eligible Lagos agents.
                             </p>
                           </div>
                         </div>

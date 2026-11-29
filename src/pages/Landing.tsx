@@ -74,11 +74,6 @@ const FeaturedCard = ({ property }: { property: Property }) => {
           <span className="bg-gold text-black text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase">
             {property.transaction_type === 'rent' ? 'For Rent' : 'For Sale'}
           </span>
-          {property.escrow_verified && (
-            <span className="bg-gold text-paper text-[10px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1">
-              <Shield className="w-2.5 h-2.5" /> Verified
-            </span>
-          )}
         </div>
         {/* Type badge */}
         <div className="absolute top-3 right-3">
@@ -521,7 +516,7 @@ export default function Landing() {
               transition={{ duration: 0.5, delay: 0.2 }}
               className="text-[16px] lg:text-[18px] text-paper/55 leading-relaxed mb-10 max-w-xl"
             >
-              Verified landlords. Escrow protection. Fair inspections.
+              Identity-reviewed landlords. Escrow protection. Clear inspection terms.
               No more "Omonile" stress.
             </motion.p>
 
@@ -597,7 +592,7 @@ export default function Landing() {
               <div className="flex flex-wrap items-center gap-4 mt-5">
                 {[
                   { icon: Shield, text: 'Escrow Protected' },
-                  { icon: CheckCircle, text: 'NIN Verified' },
+                  { icon: CheckCircle, text: 'Identity Reviewed' },
                   { icon: Lock, text: 'Fair Inspections' },
                 ].map(({ icon: Icon, text }) => (
                   <div key={text} className="flex items-center gap-2">
@@ -792,16 +787,16 @@ export default function Landing() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <FeatureCard delay={0} icon={Shield}
-              title="Verified Landlords & Agents"
-              desc="NIN verification and document checks ensure every listing owner is who they claim to be."
+              title="Identity-Reviewed Landlords & Agents"
+              desc="Landlords and agents submit their NIN document and one supporting government-issued ID for Handova review before listing."
             />
             <FeatureCard delay={0.05} icon={Lock}
               title="Escrow Payment Protection"
               desc="Your rent is held securely and only released after you confirm everything is right."
             />
             <FeatureCard delay={0.1} icon={CheckCircle}
-              title="Fair Inspection System"
-              desc="Pay a small fee to secure your inspection slot. Get refunded automatically if something goes wrong."
+              title="Clear Inspection Terms"
+              desc="Review the inspection requirements and non-refundable fee terms before paying the agent to secure your viewing."
             />
             <FeatureCard delay={0.15} icon={MessageCircle}
               title="Direct Chat with Owners"
@@ -843,7 +838,7 @@ export default function Landing() {
                       'Serious tenants only — backed by inspection fees',
                       'Automatic commission calculation for agents',
                       'Escrow ensures you always get paid',
-                      'Verified badge builds tenant trust faster',
+                      'Identity review helps build confidence with prospective tenants',
                       'Manage all your listings in one dashboard',
                     ].map(item => (
                       <li key={item} className="flex items-start gap-3">

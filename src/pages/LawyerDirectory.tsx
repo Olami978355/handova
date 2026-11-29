@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { Search, Scale, Loader2, CheckCircle2, MapPin, Star, Clock } from 'lucide-react';
 import { LawyerConsultationModal } from '../components/deal/LawyerConsultationModal';
 import { supabase } from '../lib/supabase';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 
 const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 const PAGE_SIZE = 24;
@@ -17,7 +16,6 @@ interface LawyerListing {
   full_name: string | null;
   username: string | null;
   avatar_url: string | null;
-  verification_status: string | null;
   avgRating?: number | null;
   reviewCount?: number;
   avgResponseHours?: number | null;
@@ -58,7 +56,7 @@ export default function LawyerDirectory() {
     const userIds = verifications.map(v => v.user_id);
     const { data: profiles } = await supabase
       .from('public_profiles')
-      .select('id, full_name, username, avatar_url, verification_status')
+      .select('id, full_name, username, avatar_url')
       .in('id', userIds)
       .not('username', 'is', null);
 
@@ -71,7 +69,6 @@ export default function LawyerDirectory() {
         full_name: profileMap[v.user_id].full_name,
         username: profileMap[v.user_id].username,
         avatar_url: profileMap[v.user_id].avatar_url,
-        verification_status: profileMap[v.user_id].verification_status,
       }));
 
     const { data: ratingRows } = await supabase
@@ -242,7 +239,6 @@ export default function LawyerDirectory() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <p className="text-[13px] font-bold text-paper truncate">{l.full_name || 'Handova Lawyer'}</p>
-                      <VerifiedBadge status={l.verification_status} size={12} />
                     </div>
                     <div className="flex items-center gap-1 mt-0.5">
                       <CheckCircle2 className="w-3 h-3 text-gold flex-shrink-0" />

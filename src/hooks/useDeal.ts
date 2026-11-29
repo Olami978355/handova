@@ -51,7 +51,7 @@ export function useDeal(dealId: string) {
       if (data.tenant_id) {
         const { data: tenantData } = await supabase
           .from('public_profiles')
-          .select('id, full_name, avatar_url, role, verification_status')
+          .select('id, full_name, avatar_url, role')
           .eq('id', data.tenant_id)
           .single();
         tenantProfile = tenantData;
@@ -61,7 +61,7 @@ export function useDeal(dealId: string) {
       if (data.landlord_id) {
         const { data: landlordData } = await supabase
           .from('public_profiles')
-          .select('id, full_name, avatar_url, role, verification_status')
+          .select('id, full_name, avatar_url, role')
           .eq('id', data.landlord_id)
           .single();
         landlordProfile = landlordData;
@@ -71,7 +71,7 @@ export function useDeal(dealId: string) {
       if (data.agent_id) {
         const { data: agentData } = await supabase
           .from('public_profiles')
-          .select('id, full_name, avatar_url, role, verification_status')
+          .select('id, full_name, avatar_url, role')
           .eq('id', data.agent_id)
           .single();
         agentProfile = agentData;
@@ -90,7 +90,7 @@ export function useDeal(dealId: string) {
         const delegateIds = delegateRows.map(d => d.delegate_id);
         const { data: delegateProfiles } = await supabase
           .from('public_profiles')
-          .select('id, full_name, avatar_url, role, verification_status, is_system_account')
+          .select('id, full_name, avatar_url, role, is_system_account')
           .in('id', delegateIds);
 
         acceptedDelegates = delegateRows.map(d => ({

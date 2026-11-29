@@ -14,7 +14,6 @@ import QRCode from 'qrcode';
 import { supabase, requireValidSession } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Property, Profile } from '../types';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 import { ChatButton } from '../components/chat/ChatButton';
 import { InspectionFeeDisplay } from '../components/inspection/InspectionFeeDisplay';
 import PropertyOfferPanel from '../components/property/PropertyOfferPanel';
@@ -141,7 +140,7 @@ const SharePanel = ({ property, owner, onClose }: { property: Property; owner: P
   const propertyUrl = `${window.location.origin}/property/${property.id}`;
   const priceStr = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(property.price);
   const periodStr = property.price_period && property.price_period !== 'outright' ? `/${property.price_period}` : '';
-  const whatsappText = encodeURIComponent(`${property.title.toUpperCase()}\n${property.lga}, ${property.state}\n${priceStr}${periodStr}\n\nEscrow-protected transaction · Verified listing\n\nView property details and arrange an inspection:\n${propertyUrl}\n\nListed on Handova`);
+  const whatsappText = encodeURIComponent(`${property.title.toUpperCase()}\n${property.lga}, ${property.state}\n${priceStr}${periodStr}\n\nEscrow-protected transaction\n\nView property details and arrange an inspection:\n${propertyUrl}\n\nListed on Handova`);
   const twitterText = encodeURIComponent(`${property.title} in ${property.lga}, ${property.state}\n${priceStr}${periodStr} · Escrow Protected\nBook inspection 👇\n${propertyUrl}\n#LagosRealEstate #Handova`);
 
   const trackShare = async (platform: string) => {
@@ -420,7 +419,7 @@ export default function PropertyDetail() {
       if (data.owner_id) {
         const { data: ownerData } = await supabase
           .from('public_profiles')
-          .select('id, full_name, avatar_url, role, verification_status, lasrera_id')
+          .select('id, full_name, avatar_url, role, lasrera_id')
           .eq('id', data.company_id && data.agent_id ? data.agent_id : data.owner_id)
           .single();
         setOwner(ownerData as Profile);
@@ -631,11 +630,6 @@ export default function PropertyDetail() {
                 <span className="bg-gold text-black text-[11px] font-bold px-3 py-1.5 rounded-xl uppercase">
                   {property.transaction_type === 'rent' ? 'For Rent' : 'For Sale'}
                 </span>
-                {property.escrow_verified && (
-                  <span className="bg-gold text-paper text-[11px] font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                    <Shield className="w-3 h-3" /> Escrow Verified
-                  </span>
-                )}
               </div>
               <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-sm text-paper text-[11px] font-medium px-3 py-1.5 rounded-xl flex items-center gap-1.5">
                 <Eye className="w-3 h-3" /> {activeIndex + 1} / {allMedia.length}
@@ -930,12 +924,10 @@ export default function PropertyDetail() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[14px] font-bold text-paper truncate">{owner?.full_name}</span>
-                      <VerifiedBadge status={owner?.verification_status} size={14} />
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="text-[11px] text-paper/35 capitalize font-medium">
                         {owner?.role === 'agent' ? 'Agent' : owner?.role === 'landlord' ? 'Landlord' : owner?.role === 'company' ? 'Company' : owner?.role}
-                        {owner?.verification_status === 'verified' && <span className="text-paper/25"> · Verified</span>}
                       </span>
                       {owner?.lasrera_id && (
                         <span className="text-[10px] text-paper/25 font-mono">

@@ -10,11 +10,11 @@ const faqs = [
     questions: [
       {
         q: 'What is Handova?',
-        a: 'Handova is an escrow-protected real estate marketplace that connects tenants with verified landlords and agents. We hold your rent payment securely until you confirm you have successfully moved in — protecting you from scams and property fraud.'
+        a: 'Handova is an escrow-protected real estate marketplace that connects tenants with landlords and agents who have completed Handova\'s internal identity review. We hold your rent payment securely until you confirm you have successfully moved in — protecting you from scams and property fraud.'
       },
       {
         q: 'How is Handova different from other property sites?',
-        a: 'Unlike other listing sites that simply show properties, Handova provides end-to-end transaction protection. Every payment goes through our escrow system, every landlord and agent must verify their NIN, and every inspection is paid for upfront to ensure both parties are serious.'
+        a: 'Unlike other listing sites that simply show properties, Handova provides end-to-end transaction protection. Every payment goes through our escrow system, landlords and agents submit their NIN and one supporting government-issued ID for internal review. Inspection fees are paid directly to agents and are non-refundable, so review the terms before paying.'
       },
       {
         q: 'Is Handova available across all Nigerian states?',

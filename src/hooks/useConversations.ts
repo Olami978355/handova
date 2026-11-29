@@ -38,7 +38,7 @@ export const useConversations = () => {
           if (otherParticipantId) {
             const { data: profileData } = await supabase
               .from('public_profiles')
-              .select('id, full_name, avatar_url, role, verification_status, phone, username')
+              .select('id, full_name, avatar_url, role, phone, username')
               .eq('id', otherParticipantId)
               .single();
             if (profileData) otherProfile = profileData as Profile;

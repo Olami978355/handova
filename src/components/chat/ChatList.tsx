@@ -2,7 +2,6 @@ import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, MessageSquare, Home, Trash2 } from 'lucide-react';
 import { useConversationsContext } from '../../context/ConversationsContext';
-import { VerifiedBadge } from '../VerifiedBadge';
 import { formatRelativeTime } from '../../utils/format';
 import { Conversation } from '../../types';
 import { supabase } from '../../lib/supabase';
@@ -187,7 +186,6 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
                         }`}>
                           {other?.full_name || 'User'}
                         </span>
-                        <VerifiedBadge status={other?.verification_status} size={12} />
                       </span>
                       <span className="text-[10px] text-white/25 whitespace-nowrap ml-2 flex-shrink-0">
                         {formatRelativeTime(conv.last_message_at || conv.created_at)}

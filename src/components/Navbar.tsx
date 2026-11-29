@@ -191,7 +191,7 @@ export default function Navbar() {
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-bold text-paper truncate">{profile.full_name}</p>
                       <p className="text-[12px] text-paper/40 capitalize">
-                        {profile.role} &middot; {profile.verification_status === 'verified' ? 'Verified' : 'Unverified'}
+                        {profile.role} &middot; {profile.verification_status === 'verified' ? 'Identity verified' : profile.verification_status === 'pending_verification' ? 'Identity review pending' : 'Identity not reviewed'}
                       </p>
                     </div>
                     <ChevronRight className="w-4 h-4 text-paper/25 flex-shrink-0" />

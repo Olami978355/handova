@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Building2, ShieldCheck, UserPlus, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -39,6 +39,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default function CompanyDashboard() {
+  const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { toast, showToast } = useToast();
   const [company, setCompany] = useState<CompanyRow | null>(null);
@@ -115,17 +116,8 @@ export default function CompanyDashboard() {
     return () => clearTimeout(t);
   }, [username]);
 
-  const requestVerification = async () => {
-    if (!user) return;
-    setBusy(true);
-    const { error } = await supabase
-      .from('companies')
-      .update({ verification_status: 'pending_verification' })
-      .eq('id', user.id);
-    setBusy(false);
-    if (error) { showToast(error.message, true); return; }
-    showToast('Verification requested');
-    load();
+  const requestVerification = () => {
+    navigate('/company/verification');
   };
 
   const invite = async (e: React.FormEvent) => {

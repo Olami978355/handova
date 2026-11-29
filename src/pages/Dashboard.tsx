@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { supabase, requireValidSession } from '../lib/supabase';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 import { InspectionDelegateInvite } from '../components/inspection/InspectionDelegateInvite';
 import { PendingInspectionDelegateInvites } from '../components/inspection/PendingInspectionDelegateInvites';
 import { CompanyInvites } from '../components/CompanyInvites';
@@ -213,7 +212,6 @@ const LandlordBookingCard = ({
         <div className="flex-1 min-w-0">
           <p className="text-[13px] font-bold text-paper flex items-center gap-1">
             <span>{booking.profiles?.full_name || 'Tenant'}</span>
-            <VerifiedBadge status={booking.profiles?.verification_status} size={12} />
           </p>
           <p className="text-[11px] text-paper/40 truncate">{booking.properties?.title}</p>
           <div className="flex items-center gap-2 mt-1">
@@ -443,7 +441,7 @@ export default function Dashboard() {
                 if (tenantIds.length > 0) {
                   const { data: tenantProfiles } = await supabase
                     .from('public_profiles')
-                    .select('id, full_name, avatar_url, verification_status')
+                    .select('id, full_name, avatar_url')
                     .in('id', tenantIds);
 
                   if (tenantProfiles) {

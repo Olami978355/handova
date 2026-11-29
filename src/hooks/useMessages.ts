@@ -37,7 +37,7 @@ export const useMessages = (conversationId?: string) => {
       if (senderIds.length > 0) {
         const { data: senderProfiles } = await supabase
           .from('public_profiles')
-          .select('id, full_name, avatar_url, role, verification_status, nin_verified, created_at')
+          .select('id, full_name, avatar_url, role, created_at')
           .in('id', senderIds);
         if (senderProfiles) {
           senderMap = Object.fromEntries(senderProfiles.map(p => [p.id, p]));

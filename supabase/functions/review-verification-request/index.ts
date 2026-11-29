@@ -8,19 +8,34 @@ serve(async (req) => {
   }
 
   try {
+    if (req.method !== 'POST') {
+      throw new Error('Method not allowed');
+    }
+
     const supabase = createSupabaseClient(req);
     const adminSupabase = createAdminClient();
     const { requestId, decision, rejectionReason } = await req.json();
 
+    if (typeof requestId !== 'string' || !requestId.trim()) {
+      throw new Error('A valid requestId is required');
+    }
+
     if (!['approve', 'reject'].includes(decision)) {
       throw new Error('decision must be "approve" or "reject"');
     }
-    if (decision === 'reject' && !rejectionReason) {
-      throw new Error('rejectionReason is required when rejecting');
+
+    if (
+      decision === 'reject' &&
+      (typeof rejectionReason !== 'string' || !rejectionReason.trim())
+    ) {
+      throw new Error('A rejection reason is required');
     }
 
     const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) throw new Error('Unauthorized');
+
+    if (authError || !user) {
+      throw new Error('Unauthorized');
+    }
 
     const { data: callerProfile, error: callerError } = await adminSupabase
       .from('profiles')
@@ -28,73 +43,99 @@ serve(async (req) => {
       .eq('id', user.id)
       .single();
 
-    if (callerError || !callerProfile || (callerProfile.role !== 'admin' && callerProfile.role !== 'moderator')) {
-      throw new Error('Permission denied. Only admins or moderators can review verification requests.');
+    if (
+      callerError ||
+      !callerProfile ||
+      !['admin', 'moderator'].includes(callerProfile.role)
+    ) {
+      throw new Error(
+        'Permission denied. Only admins or moderators can review verification requests.'
+      );
     }
 
-    const { data: verificationRequest, error: reqError } = await adminSupabase
-      .from('verification_requests')
-      .select('*')
-      .eq('id', requestId)
-      .single();
+    // The RPC locks the request and performs all status changes atomically.
+    const { data: reviewResult, error: reviewError } = await adminSupabase.rpc(
+      'admin_review_verification_request',
+      {
+        p_request_id: requestId,
+        p_decision: decision,
+        p_rejection_reason:
+          decision === 'reject' ? rejectionReason.trim() : null,
+        p_reviewed_by: user.id,
+      }
+    );
 
-    if (reqError || !verificationRequest) throw new Error('Verification request not found');
-
-    if (verificationRequest.status !== 'pending') {
-      throw new Error(`This request has already been ${verificationRequest.status}.`);
+    if (reviewError) {
+      throw new Error(reviewError.message);
     }
 
-    const newRequestStatus = decision === 'approve' ? 'approved' : 'rejected';
-    const newProfileStatus = decision === 'approve' ? 'verified' : 'rejected';
+    if (!reviewResult?.request_type || !reviewResult?.status) {
+      throw new Error('The verification review returned an invalid result');
+    }
 
-    const { error: updateReqError } = await adminSupabase
-      .from('verification_requests')
-      .update({
-        status: newRequestStatus,
-        reviewed_by: user.id,
-        reviewed_at: new Date().toISOString(),
-        rejection_reason: decision === 'reject' ? rejectionReason : null,
-      })
-      .eq('id', requestId);
-    if (updateReqError) throw updateReqError;
+    const requestType = reviewResult.request_type;
+    const isCompany = requestType === 'company';
 
-    const { error: updateProfileError } = await adminSupabase
-      .from('profiles')
-      .update({ verification_status: newProfileStatus })
-      .eq('id', verificationRequest.user_id);
-    if (updateProfileError) throw updateProfileError;
+    // These are supplementary records. The authoritative review transaction
+    // has already committed and must not be partially rolled back by them.
+    const { error: auditError } = await adminSupabase
+      .from('admin_audit_logs')
+      .insert({
+        action: `verification_${decision === 'approve' ? 'approved' : 'rejected'}`,
+        performed_by: user.id,
+        target_type: 'verification_request',
+        target_id: requestId,
+        details: {
+          user_id: reviewResult.user_id,
+          request_type: requestType,
+          reason: decision === 'reject' ? rejectionReason.trim() : null,
+        },
+      });
 
-    // Keep the company record in step (no-op for non-company accounts)
-    await adminSupabase
-      .from('companies')
-      .update({ verification_status: newProfileStatus })
-      .eq('id', verificationRequest.user_id);
+    if (auditError) {
+      console.error('Verification audit log insert failed:', auditError);
+    }
 
-    await adminSupabase.from('admin_audit_logs').insert({
-      action: `verification_${newRequestStatus}`,
-      performed_by: user.id,
-      target_type: 'verification_request',
-      target_id: requestId,
-      details: { user_id: verificationRequest.user_id, reason: rejectionReason ?? null },
-    });
+    const title = decision === 'approve'
+      ? (isCompany ? 'Company Verification Approved' : 'Identity Review Approved')
+      : 'Verification Update';
 
-    await adminSupabase.from('notifications').insert({
-      user_id: verificationRequest.user_id,
-      title: decision === 'approve' ? 'Verification Approved! 🎉' : 'Verification Update',
-      body: decision === 'approve'
-        ? 'Your identity has been verified. You now have a verified badge on your profile.'
-        : `Your verification was not approved. Reason: ${rejectionReason}`,
-      type: decision === 'approve' ? 'verification_approved' : 'verification_rejected',
-      link: '/verification',
-    });
+    const body = decision === 'approve'
+      ? (isCompany
+          ? 'Your company has been verified. Its business profile may now display the Verified business status. This approval does not verify the representative’s personal identity.'
+          : 'Your identity document review has been approved. This is an internal identity status and does not create a public verified badge.')
+      : `${isCompany ? 'Your company verification' : 'Your identity review'} was not approved. Reason: ${rejectionReason.trim()}`;
 
-    return new Response(JSON.stringify({ success: true }), {
+    const { error: notificationError } = await adminSupabase
+      .from('notifications')
+      .insert({
+        user_id: reviewResult.user_id,
+        title,
+        body,
+        type: decision === 'approve' ? 'verification_approved' : 'verification_rejected',
+        link: isCompany ? '/company/verification' : '/verification',
+      });
+
+    if (notificationError) {
+      console.error('Verification notification insert failed:', notificationError);
+    }
+
+    return new Response(JSON.stringify({
+      success: true,
+      requestType,
+      status: reviewResult.status,
+    }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 200,
     });
   } catch (error) {
     console.error('Review verification request error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+
+    return new Response(JSON.stringify({
+      error: error instanceof Error
+        ? error.message
+        : 'An unexpected error occurred',
+    }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });

@@ -7,6 +7,7 @@ const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 interface VerificationRequestRow {
   id: string;
   user_id: string;
+  request_type: 'identity' | 'company' | 'legacy_combined';
   nin_doc_url: string | null;
   business_reg_url: string | null;
   lasrera_id: string | null;
@@ -25,7 +26,7 @@ export default function VerificationReview() {
   const [docLoading, setDocLoading] = useState<string | null>(null);
   const [rejectModalFor, setRejectModalFor] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
-  const [activeTab, setActiveTab] = useState<'id' | 'agent' | 'lasrera'>('id');
+  const [activeTab, setActiveTab] = useState<'identity' | 'company' | 'legacy'>('identity');
 
   useEffect(() => { fetchRequests(); }, []);
 
@@ -130,14 +131,14 @@ export default function VerificationReview() {
     }
   };
 
-  const idRequests = requests.filter(r => !r.business_reg_url && !r.lasrera_doc_url);
-  const agentRequests = requests.filter(r => !!r.business_reg_url);
-  const lasreraRequests = requests.filter(r => !!r.lasrera_doc_url);
+  const identityRequests = requests.filter(r => r.request_type === 'identity');
+  const companyRequests = requests.filter(r => r.request_type === 'company');
+  const legacyRequests = requests.filter(r => r.request_type === 'legacy_combined');
 
   const tabbedRequests =
-    activeTab === 'id' ? idRequests :
-    activeTab === 'agent' ? agentRequests :
-    lasreraRequests;
+    activeTab === 'identity' ? identityRequests :
+    activeTab === 'company' ? companyRequests :
+    legacyRequests;
 
   if (loading) {
     return (
@@ -161,9 +162,9 @@ export default function VerificationReview() {
     <div className="space-y-4" style={font}>
       <div className="flex gap-2 p-1 bg-white/4 border border-white/6 rounded-xl w-fit">
         {([
-          { id: 'id' as const, label: 'ID Verification', count: idRequests.length },
-          { id: 'agent' as const, label: 'Agent Credentials', count: agentRequests.length },
-          { id: 'lasrera' as const, label: 'LASRERA', count: lasreraRequests.length },
+          { id: 'identity' as const, label: 'Identity', count: identityRequests.length },
+          { id: 'company' as const, label: 'Companies', count: companyRequests.length },
+          { id: 'legacy' as const, label: 'Legacy review', count: legacyRequests.length },
         ]).map(tab => (
           <button
             key={tab.id}
@@ -201,9 +202,9 @@ export default function VerificationReview() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
             <div className="p-3 bg-white/3 rounded-xl">
-              <p className="text-[10px] font-bold text-paper/30 uppercase tracking-wider mb-1">{req.profiles?.role === 'company' ? 'CAC / RC number' : 'NIN'}</p>
-              <p className="text-[13px] font-mono text-paper">{req.profiles?.role === 'company' ? (req.company?.cac_number || 'Not provided') : (req.profiles_private?.nin || 'Not provided')}</p>
-              {req.profiles?.role === 'company' && (
+              <p className="text-[10px] font-bold text-paper/30 uppercase tracking-wider mb-1">{req.request_type === 'company' ? 'CAC / RC number' : 'NIN'}</p>
+              <p className="text-[13px] font-mono text-paper">{req.request_type === 'company' ? (req.company?.cac_number || 'Not provided') : (req.profiles_private?.nin || 'Not provided')}</p>
+              {req.request_type === 'company' && (
                 <p className="text-[11px] text-paper/40 mt-2 leading-relaxed">
                   Company name: {req.company?.name}. Check that it matches the certificate,
                   and confirm the number on the CAC public register before approving.
@@ -217,7 +218,7 @@ export default function VerificationReview() {
               className="flex items-center justify-between p-3 bg-white/3 rounded-xl hover:bg-white/6 transition-colors disabled:opacity-40 text-left"
             >
               <span className="flex items-center gap-2 text-[12px] font-semibold text-paper/70">
-                <FileText className="w-3.5 h-3.5 text-gold" /> Government ID
+                <FileText className="w-3.5 h-3.5 text-gold" /> {req.request_type === 'company' ? 'Representative ID' : 'Supporting Government ID'}
               </span>
               {docLoading === `${req.id}-nin_doc_url`
                 ? <Loader2 className="w-3.5 h-3.5 animate-spin text-paper/40" />
@@ -239,31 +240,32 @@ export default function VerificationReview() {
               </button>
             )}
 
-            {req.lasrera_id && (
-              <div className="p-3 bg-white/3 rounded-xl">
-                <p className="text-[10px] font-bold text-paper/30 uppercase tracking-wider mb-1">LASRERA ID</p>
-                <p className="text-[13px] text-paper">{req.lasrera_id}</p>
-              </div>
-            )}
           </div>
 
-          <div className="flex gap-3">
-            <button
-              onClick={() => setRejectModalFor(req.id)}
-              disabled={actionLoading === req.id}
-              className="px-4 py-2.5 bg-danger/10 text-danger border border-danger/20 rounded-xl font-bold text-[12px] hover:bg-danger/20 transition-colors disabled:opacity-50"
-            >
-              Reject
-            </button>
-            <button
-              onClick={() => handleApprove(req.id)}
-              disabled={actionLoading === req.id}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-gold text-paper rounded-xl font-bold text-[12px] hover:bg-gold-dark transition-colors disabled:opacity-50"
-            >
-              {actionLoading === req.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-              Approve Verification
-            </button>
-          </div>
+          {req.request_type === 'legacy_combined' ? (
+            <div className="p-3 rounded-xl border border-white/10 bg-white/3 text-[12px] text-paper/50 leading-relaxed">
+              This is a historical combined submission. It cannot be approved as a new identity or company review.
+              Submit a fresh request through the appropriate verification flow.
+            </div>
+          ) : (
+            <div className="flex gap-3">
+              <button
+                onClick={() => setRejectModalFor(req.id)}
+                disabled={actionLoading === req.id}
+                className="px-4 py-2.5 bg-danger/10 text-danger border border-danger/20 rounded-xl font-bold text-[12px] hover:bg-danger/20 transition-colors disabled:opacity-50"
+              >
+                Reject
+              </button>
+              <button
+                onClick={() => handleApprove(req.id)}
+                disabled={actionLoading === req.id}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-gold text-paper rounded-xl font-bold text-[12px] hover:bg-gold-dark transition-colors disabled:opacity-50"
+              >
+                {actionLoading === req.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                {req.request_type === 'company' ? 'Approve Company' : 'Approve Identity'}
+              </button>
+            </div>
+          )}
         </div>
       ))}
 

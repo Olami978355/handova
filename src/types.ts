@@ -295,7 +295,6 @@ export interface DelegateProfileSummary {
   full_name: string;
   avatar_url?: string;
   role: UserRole;
-  verification_status: VerificationStatus;
   is_system_account?: boolean;
 }
 

@@ -7,7 +7,6 @@ interface MapFilters {
   transactionType: TransactionType | 'all';
   minPrice?: number;
   maxPrice?: number;
-  verifiedOnly?: boolean;
 }
 
 export const usePropertyMap = (filters: MapFilters) => {
@@ -76,7 +75,6 @@ export const usePropertyMap = (filters: MapFilters) => {
     return allProperties.filter(p => {
       if (filters.type !== 'all' && p.listing_type !== filters.type) return false;
       if (filters.transactionType !== 'all' && p.transaction_type !== filters.transactionType) return false;
-      if (filters.verifiedOnly && !p.escrow_verified) return false;
       if (filters.minPrice && p.price < filters.minPrice) return false;
       if (filters.maxPrice && p.price > filters.maxPrice) return false;
       return true;

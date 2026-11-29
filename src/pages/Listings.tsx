@@ -8,7 +8,6 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { Property, PropertyOffer, PropertyType, TransactionType } from '../types';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 import PropertyCard from '../components/PropertyCard';
 import { CompareModal } from '../components/CompareModal';
 import { FilterBtn } from '../components/ui/FilterBtn';
@@ -92,9 +91,6 @@ export default function Listings() {
   );
   const [minPrice, setMinPrice] = useState(searchParams.get('min') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('max') || '');
-  const [verifiedOnly, setVerifiedOnly] = useState(
-    searchParams.get('verified') === 'true'
-  );
   const [bedrooms, setBedrooms] = useState(searchParams.get('beds') || '');
 
   // Bedrooms doesn't apply to land — clear it so it can't silently
@@ -127,7 +123,6 @@ export default function Listings() {
       if (type !== 'all') query = query.eq('listing_type', type);
       if (transaction !== 'all') query = query.eq('transaction_type', transaction);
       if (state) query = query.eq('state', state);
-      if (verifiedOnly) query = query.eq('escrow_verified', true);
       if (minPrice) query = query.gte('price', parseInt(minPrice));
       if (maxPrice) query = query.lte('price', parseInt(maxPrice));
       if (bedrooms) query = query.gte('bedrooms', parseInt(bedrooms));
@@ -151,20 +146,19 @@ export default function Listings() {
 
       const rows = data || [];
       const ownerIds = [...new Set(rows.map(p => p.owner_id).filter(Boolean))];
-      let ownerMap: Record<string, { role: string; verification_status: string }> = {};
+      let ownerMap: Record<string, { role: string }> = {};
       if (ownerIds.length > 0) {
         const { data: owners } = await supabase
           .from('public_profiles')
-          .select('id, role, verification_status')
+          .select('id, role')
           .in('id', ownerIds);
         if (owners) {
-          ownerMap = Object.fromEntries(owners.map(o => [o.id, { role: o.role, verification_status: o.verification_status }]));
+          ownerMap = Object.fromEntries(owners.map(o => [o.id, { role: o.role }]));
         }
       }
       const enriched = rows.map(p => ({
         ...p,
         owner_role: ownerMap[p.owner_id]?.role,
-        owner_verification_status: ownerMap[p.owner_id]?.verification_status,
       }));
 
       const propertyIds = rows.map(p => p.id);
@@ -193,7 +187,7 @@ export default function Listings() {
     } finally {
       setLoading(false);
     }
-  }, [type, transaction, state, verifiedOnly, minPrice, maxPrice, bedrooms, search, sort]);
+  }, [type, transaction, state, minPrice, maxPrice, bedrooms, search, sort]);
 
   // ── Debounce search ──
   useEffect(() => {
@@ -209,19 +203,18 @@ export default function Listings() {
       if (transaction !== 'all') params.set('transaction', transaction);
       if (minPrice) params.set('min', minPrice);
       if (maxPrice) params.set('max', maxPrice);
-      if (verifiedOnly) params.set('verified', 'true');
       if (bedrooms) params.set('beds', bedrooms);
       setSearchParams(params, { replace: true });
     }, 400);
     return () => {
       if (searchTimeout.current) clearTimeout(searchTimeout.current);
     };
-  }, [fetchProperties, search, state, type, transaction, minPrice, maxPrice, verifiedOnly, bedrooms, sort, setSearchParams]);
+  }, [fetchProperties, search, state, type, transaction, minPrice, maxPrice, bedrooms, sort, setSearchParams]);
 
   const handleSaveSearch = async () => {
     if (!user || !searchName.trim()) return;
     setSavingSearch(true);
-    const filters = { search, state, type, transaction, minPrice, maxPrice, verifiedOnly, bedrooms };
+    const filters = { search, state, type, transaction, minPrice, maxPrice, bedrooms };
     const { error: saveError } = await supabase
       .from('saved_searches')
       .insert({ user_id: user.id, name: searchName.trim(), filters });
@@ -241,12 +234,11 @@ export default function Listings() {
     setTransaction('all');
     setMinPrice('');
     setMaxPrice('');
-    setVerifiedOnly(false);
     setBedrooms('');
   };
 
   const hasActiveFilters = type !== 'all' || transaction !== 'all' || state ||
-    minPrice || maxPrice || verifiedOnly || bedrooms || search;
+    minPrice || maxPrice || bedrooms || search;
 
   // ─────────────────────────────────────────────────────────────
   return (
@@ -298,7 +290,6 @@ export default function Listings() {
               <FilterBtn label="For Sale" active={transaction === 'sell'} onClick={() => setTransaction(transaction === 'sell' ? 'all' : 'sell')} />
               <FilterBtn label="Houses" active={type === 'house'} onClick={() => setType(type === 'house' ? 'all' : 'house')} />
               <FilterBtn label="Land" active={type === 'land'} onClick={() => setType(type === 'land' ? 'all' : 'land')} />
-              <FilterBtn label="✓ Verified" active={verifiedOnly} onClick={() => setVerifiedOnly(!verifiedOnly)} />
             </div>
 
             {/* Actions */}

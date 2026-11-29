@@ -37,7 +37,7 @@ const FilePicker: React.FC<FilePickerProps> = ({ label, hint, file, onPick }) =>
 );
 
 export default function CompanyVerification() {
-  const { user, refreshProfile } = useAuth();
+  const { user } = useAuth();
   const [status, setStatus] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState('');
   const [reason, setReason] = useState<string | null>(null);
@@ -63,6 +63,7 @@ export default function CompanyVerification() {
         .from('verification_requests')
         .select('status, rejection_reason')
         .eq('user_id', user.id)
+        .eq('request_type', 'company')
         .order('submitted_at', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -75,10 +76,10 @@ export default function CompanyVerification() {
 
   const upload = async (file: File, name: string): Promise<string> => {
     const ext = file.name.split('.').pop() || 'pdf';
-    const path = user!.id + '/' + name + '.' + ext;
+    const path = user!.id + '/' + name + '-' + crypto.randomUUID() + '.' + ext;
     const { error: upErr } = await supabase.storage
       .from('verification-docs')
-      .upload(path, file, { upsert: true });
+      .upload(path, file, { upsert: false });
     if (upErr) throw upErr;
     return path;
   };
@@ -95,6 +96,7 @@ export default function CompanyVerification() {
     }
     setSubmitting(true);
     setError(null);
+    const uploadedPaths: string[] = [];
     try {
       const { data: dupes } = await supabase
         .from('companies')
@@ -107,31 +109,37 @@ export default function CompanyVerification() {
       }
 
       const certPath = await upload(certFile, 'business-reg');
+      uploadedPaths.push(certPath);
+
       const idPath = await upload(idFile, 'nin-doc');
+      uploadedPaths.push(idPath);
 
-      const { error: reqErr } = await supabase
-        .from('verification_requests')
-        .insert({
-          user_id: user.id,
-          business_reg_url: certPath,
-          nin_doc_url: idPath,
-          status: 'pending',
-        });
-      if (reqErr) throw reqErr;
+      const { error: submissionError } = await supabase.rpc(
+        'submit_company_verification',
+        {
+          p_cac_number: normalised,
+          p_business_reg_path: certPath,
+          p_representative_id_path: idPath,
+        }
+      );
+      if (submissionError) throw submissionError;
 
-      const { error: coErr } = await supabase
-        .from('companies')
-        .update({ cac_number: normalised, verification_status: 'pending_verification' })
-        .eq('id', user.id);
-      if (coErr) throw coErr;
-
-      await supabase
-        .from('profiles')
-        .update({ verification_status: 'pending_verification' })
-        .eq('id', user.id);
-      await refreshProfile();
       setStatus('pending_verification');
     } catch (err) {
+      if (uploadedPaths.length > 0) {
+        try {
+          const { error: cleanupError } = await supabase.functions.invoke(
+            'cleanup-verification-uploads',
+            { body: { paths: uploadedPaths } }
+          );
+          if (cleanupError) {
+            console.error('Company verification upload cleanup failed:', cleanupError);
+          }
+        } catch (cleanupErr) {
+          console.error('Company verification cleanup request failed:', cleanupErr);
+        }
+      }
+
       const msg = err instanceof Error
         ? err.message
         : (err as { message?: string })?.message || 'Could not submit. Try again.';
@@ -223,7 +231,7 @@ export default function CompanyVerification() {
 
             <FilePicker
               label="Director or representative ID"
-              hint="NIN slip, international passport or driver's licence of a director or authorised representative."
+              hint="NIN slip, National Identity Card, Voter's card, international passport or driver's licence of a director or authorised representative."
               file={idFile}
               onPick={f => { setIdFile(f); setError(null); }}
             />

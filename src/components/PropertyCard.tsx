@@ -17,7 +17,6 @@ import { Property, PropertyOffer } from '../types';
 import { formatNaira } from '../utils/format';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { VerifiedBadge } from './VerifiedBadge';
 
 const periodLabel: Record<string, string> = {
   yearly: '/year',
@@ -116,7 +115,6 @@ export default function PropertyCard({
 
   const isRent = property.transaction_type === 'rent';
   const ownerRole = (property as any).owner_role;
-  const ownerVerification = (property as any).owner_verification_status;
 
   return (
     <Link
@@ -184,12 +182,6 @@ export default function PropertyCard({
             </span>
           )}
 
-          {property.escrow_verified && (
-            <span className="flex items-center gap-1 rounded-sm border border-white/25 bg-black/45 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-white backdrop-blur-md">
-              <ShieldCheck className="h-3 w-3 text-gold" />
-              Verified
-            </span>
-          )}
         </div>
 
         {/* Save property */}
@@ -218,7 +210,6 @@ export default function PropertyCard({
         {showOwnerBadge && ownerRole && (
           <div className="absolute bottom-3 left-3 flex items-center gap-1.5 text-[10px] font-medium capitalize text-white/90">
             <span>{ownerRole}</span>
-            <VerifiedBadge status={ownerVerification} size={12} />
           </div>
         )}
 

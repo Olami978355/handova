@@ -5,7 +5,6 @@ import { supabase } from '../lib/supabase';
 import { ChatList } from '../components/chat/ChatList';
 import { ChatWindow } from '../components/chat/ChatWindow';
 import { Conversation } from '../types';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useAuth } from '../context/AuthContext';
 import { useConversationsContext } from '../context/ConversationsContext';
 
@@ -146,7 +145,6 @@ const chatWindowProps = {
                 <div className="flex-1 min-w-0">
                   <h3 className="text-[14px] font-bold text-paper truncate flex items-center gap-1">
                     <Link to={selectedConversation?.participants?.[0]?.username ? `/u/${selectedConversation.participants[0].username}` : '#'} onClick={(e) => { if (!selectedConversation?.participants?.[0]?.username) e.preventDefault(); }} className="truncate hover:underline">{selectedConversation?.participants?.[0]?.full_name || 'Chat'}</Link>
-                    <VerifiedBadge status={selectedConversation?.participants?.[0]?.verification_status} size={13} />
                   </h3>
                   <p className="text-[11px] text-gold font-medium truncate">
                     {selectedConversation?.properties?.title || 'Property'}
@@ -223,7 +221,6 @@ const chatWindowProps = {
                   <div className="flex-1 min-w-0">
                     <h3 className="text-[14px] font-bold text-paper truncate flex items-center gap-1">
                       <Link to={selectedConversation?.participants?.[0]?.username ? `/u/${selectedConversation.participants[0].username}` : '#'} onClick={(e) => { if (!selectedConversation?.participants?.[0]?.username) e.preventDefault(); }} className="truncate hover:underline">{selectedConversation?.participants?.[0]?.full_name || 'Chat'}</Link>
-                      <VerifiedBadge status={selectedConversation?.participants?.[0]?.verification_status} size={13} />
                     </h3>
                     <p className="text-[11px] text-gold font-medium truncate">
                       {selectedConversation?.properties?.title || 'Property'}

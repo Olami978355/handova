@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Shield, Upload, CheckCircle2, AlertCircle,
-  Loader2, ArrowLeft, FileText, Building2
+  Loader2, ArrowLeft, FileText
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../../lib/supabase';
@@ -21,9 +21,6 @@ export default function VerificationPage() {
   const [formData, setFormData] = useState({
     nin: '',
     ninDocUrl: '',
-    businessRegUrl: '',
-    lasreraId: '',
-    lasreraDocUrl: '',
   });
 
   useEffect(() => {
@@ -36,6 +33,7 @@ export default function VerificationPage() {
         .from('verification_requests')
         .select('*')
         .eq('user_id', user?.id)
+        .eq('request_type', 'identity')
         .order('submitted_at', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -60,24 +58,17 @@ export default function VerificationPage() {
     setError(null);
     try {
       const fileExt = file.name.split('.').pop();
-      const fileName =
-        field === 'ninDocUrl'
-          ? `nin-doc.${fileExt}`
-          : field === 'businessRegUrl'
-          ? `business-reg.${fileExt}`
-          : `lasrera-doc.${fileExt}`;
+      if (field !== 'ninDocUrl') throw new Error('Unsupported identity document type');
+      const fileName = `identity-nin-${crypto.randomUUID()}.${fileExt}`;
       const filePath = `${user.id}/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from('verification-docs')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file, { upsert: false });
       if (uploadError) throw uploadError;
 
-      const { data: signedData, error: signedError } = await supabase.storage
-  .from('verification-docs')
-  .createSignedUrl(filePath, 60 * 60 * 24 * 7);
-if (signedError) throw signedError;
-setFormData((prev) => ({ ...prev, [field]: signedData.signedUrl }));
+      // Store the private Storage object path. Admin review creates a short-lived URL.
+      setFormData((prev) => ({ ...prev, [field]: filePath }));
 
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to upload document';
@@ -92,28 +83,14 @@ setFormData((prev) => ({ ...prev, [field]: signedData.signedUrl }));
     setLoading(true);
     setError(null);
     try {
-      const { error: requestError } = await supabase
-        .from('verification_requests')
-        .insert({
-          user_id: user.id,
-          nin_doc_url: formData.ninDocUrl,
-          business_reg_url: formData.businessRegUrl,
-          lasrera_id: formData.lasreraId,
-          lasrera_doc_url: formData.lasreraDocUrl,
-          status: 'pending',
-        });
-      if (requestError) throw new Error(requestError.message);
-
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ verification_status: 'pending_verification' })
-        .eq('id', user.id);
-      if (profileError) throw profileError;
-
-      const { error: privateError } = await supabase
-        .from('profiles_private')
-        .upsert({ id: user.id, nin: formData.nin, nin_doc_url: formData.ninDocUrl });
-      if (privateError) throw privateError;
+      const { error: submissionError } = await supabase.rpc(
+        'submit_identity_verification',
+        {
+          p_nin: formData.nin,
+          p_nin_doc_path: formData.ninDocUrl,
+        }
+      );
+      if (submissionError) throw submissionError;
 
       try {
         await supabase.functions.invoke('send-email', {
@@ -134,6 +111,20 @@ setFormData((prev) => ({ ...prev, [field]: signedData.signedUrl }));
 
       setSuccess(true);
     } catch (err: unknown) {
+      if (formData.ninDocUrl) {
+        try {
+          const { error: cleanupError } = await supabase.functions.invoke(
+            'cleanup-verification-uploads',
+            { body: { paths: [formData.ninDocUrl] } }
+          );
+          if (cleanupError) {
+            console.error('Identity upload cleanup failed:', cleanupError);
+          }
+        } catch (cleanupErr) {
+          console.error('Identity upload cleanup request failed:', cleanupErr);
+        }
+      }
+
       const msg = err instanceof Error ? err.message : 'Failed to submit verification';
       setError(msg);
     } finally {
@@ -151,9 +142,9 @@ setFormData((prev) => ({ ...prev, [field]: signedData.signedUrl }));
           <div className="w-16 h-16 bg-gold rounded-2xl flex items-center justify-center mx-auto mb-6">
             <Shield className="w-8 h-8 text-paper" />
           </div>
-          <h2 className="text-[24px] font-black text-paper mb-3">You're Verified!</h2>
+          <h2 className="text-[24px] font-black text-paper mb-3">Identity verified</h2>
           <p className="text-[13px] text-paper/45 mb-8 leading-relaxed">
-            Your account is fully verified. You can now list properties and close deals with confidence.
+            Your identity review is complete. This is an internal account verification status, not a public endorsement.
           </p>
           <button
             onClick={() => navigate('/dashboard')}
@@ -255,7 +246,7 @@ setFormData((prev) => ({ ...prev, [field]: signedData.signedUrl }));
 
             {/* Step indicators */}
             <div className="flex items-center gap-2 mb-6">
-              {[1, 2, ...(profile?.role === 'agent' ? [3] : [])].map((s) => (
+              {[1, 2].map((s) => (
                 <React.Fragment key={s}>
                   <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-[12px] font-black transition-all ${
                     step === s
@@ -266,7 +257,7 @@ setFormData((prev) => ({ ...prev, [field]: signedData.signedUrl }));
                   }`}>
                     {step > s ? <CheckCircle2 className="w-4 h-4" /> : s}
                   </div>
-                  {s < (profile?.role === 'agent' ? 3 : 2) && (
+                  {s < 2 && (
                     <div className={`flex-1 h-px ${step > s ? 'bg-gold' : 'bg-white/8'}`} />
                   )}
                 </React.Fragment>
@@ -306,7 +297,7 @@ setFormData((prev) => ({ ...prev, [field]: signedData.signedUrl }));
                   <div className="flex items-center gap-2 p-3 bg-gold/5 border border-gold/10 rounded-xl">
                     <Shield className="w-3.5 h-3.5 text-gold flex-shrink-0" />
                     <p className="text-[11px] text-paper/40">
-                      Your NIN is encrypted and stored securely. It cannot be changed after submission.
+                      Your NIN is stored in your private verification record and is only available to authorised reviewers.
                     </p>
                   </div>
 
@@ -380,104 +371,17 @@ setFormData((prev) => ({ ...prev, [field]: signedData.signedUrl }));
                     </button>
                     <button
                       disabled={!formData.ninDocUrl}
-                      onClick={() => (profile?.role === 'agent' ? setStep(3) : handleSubmit())}
+                      onClick={handleSubmit}
                       className="flex-[2] bg-gold text-paper py-3.5 rounded-xl font-bold text-[14px] hover:bg-gold-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                       {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                      {profile?.role === 'agent' ? 'Next — Agent Credentials' : 'Submit Verification'}
+                      Submit Identity Verification
                     </button>
                   </div>
                 </motion.div>
               )}
 
-              {/* ── Step 3: Agent credentials ── */}
-              {step === 3 && profile?.role === 'agent' && (
-                <motion.div
-                  key="step3"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  className="bg-ink border border-white/6 rounded-2xl p-6 space-y-5"
-                >
-                  <div>
-                    <h3 className="text-[16px] font-bold text-paper mb-1">Agent Credentials</h3>
-                    <p className="text-[12px] text-paper/35">
-                      Business registration required. LASRERA ID optional (Lagos agents only).
-                    </p>
-                  </div>
 
-                  {/* LASRERA ID */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-paper/40 uppercase tracking-wider mb-2">
-                      LASRERA ID <span className="text-paper/20 normal-case font-normal">(optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.lasreraId}
-                      onChange={(e) => setFormData({ ...formData, lasreraId: e.target.value })}
-                      placeholder="AG/2024/0001"
-                      className="w-full px-4 py-3 bg-white/5 border border-white/8 rounded-xl text-[13px] text-paper placeholder-white/25 outline-none focus:border-gold/60 transition-colors"
-                    />
-                  </div>
-
-                  {/* Business reg upload */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-paper/40 uppercase tracking-wider mb-2">
-                      CAC Business Registration Certificate
-                    </label>
-                    <input
-                      type="file"
-                      id="biz-upload"
-                      className="hidden"
-                      accept="image/*,.pdf"
-                      onChange={(e) => handleFileUpload(e, 'businessRegUrl')}
-                    />
-                    <label
-                      htmlFor="biz-upload"
-                      className={`flex items-center justify-between w-full p-4 border-2 border-dashed rounded-xl cursor-pointer transition-all ${
-                        formData.businessRegUrl
-                          ? 'border-gold bg-gold/8'
-                          : 'border-white/10 hover:border-gold/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <Building2
-                          className={`w-5 h-5 ${formData.businessRegUrl ? 'text-gold' : 'text-paper/25'}`}
-                        />
-                        <span
-                          className={`text-[13px] font-semibold ${
-                            formData.businessRegUrl ? 'text-gold' : 'text-paper/40'
-                          }`}
-                        >
-                          {formData.businessRegUrl ? 'Certificate Uploaded' : 'Upload CAC Certificate'}
-                        </span>
-                      </div>
-                      {uploading === 'businessRegUrl' ? (
-                        <div className="w-4 h-4 border-2 border-gold border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <Upload className="w-4 h-4 text-paper/25" />
-                      )}
-                    </label>
-                  </div>
-
-                  <div className="flex gap-3">
-                    <button
-                      onClick={() => setStep(2)}
-                      className="flex-1 py-3.5 rounded-xl font-bold text-[14px] text-paper/40 hover:bg-white/5 transition-colors"
-                    >
-                      Back
-                    </button>
-                    <button
-                      disabled={loading || !formData.businessRegUrl}
-                      onClick={handleSubmit}
-                      className="flex-[2] bg-gold text-black py-3.5 rounded-xl font-bold text-[14px] hover:bg-[#e0b030] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                    >
-                      {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Submit Verification
-                    </button>
-                  </div>
-                </motion.div>
-              )}
 
             </AnimatePresence>
           </div>

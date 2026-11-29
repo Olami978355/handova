@@ -19,7 +19,7 @@ interface Props {
 
 interface CompanyRow {
   name: string;
-  verification_status: string;
+  verification_status: string | null;
   description: string | null;
   logo_url: string | null;
 }
@@ -29,7 +29,6 @@ interface TeamMember {
   full_name: string | null;
   username: string | null;
   avatar_url: string | null;
-  verification_status: string;
 }
 
 export default function CompanyPublicPage({ profile }: Props) {
@@ -55,7 +54,7 @@ export default function CompanyPublicPage({ profile }: Props) {
       if (ids.length > 0) {
         const { data: people } = await supabase
           .from('public_profiles')
-          .select('id, full_name, username, avatar_url, verification_status')
+          .select('id, full_name, username, avatar_url')
           .in('id', ids);
         setTeam(people || []);
       }
@@ -155,7 +154,6 @@ export default function CompanyPublicPage({ profile }: Props) {
                     </p>
                     <p className="text-[11px] text-white/35 truncate">
                       {a.username ? '@' + a.username : 'Agent'}
-                      {a.verification_status === 'verified' ? ' · Verified' : ''}
                     </p>
                   </div>
                 </div>

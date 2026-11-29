@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { InspectionBooking, Property } from '../../types';
-import { VerifiedBadge } from '../VerifiedBadge';
 import { useInspectionBooking } from '../../hooks/useInspectionBooking';
 import { supabase, requireValidSession } from '../../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -365,12 +364,6 @@ export const LandlordBookingsList: React.FC = () => {
                                   <span className="truncate">
                                     {tenantName}
                                   </span>
-                                  <VerifiedBadge
-                                    status={
-                                      booking.profiles?.verification_status
-                                    }
-                                    size={12}
-                                  />
                                 </p>
 
                                 <p className="mt-1 text-[10px] text-[#89877f]">

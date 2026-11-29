@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Users, Loader2, Star, CheckCircle2, TrendingUp } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 
 const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 const PAGE_SIZE = 24;
@@ -13,7 +12,6 @@ interface AgentProfile {
   full_name: string | null;
   username: string | null;
   avatar_url: string | null;
-  verification_status: string;
   lasrera_id: string | null;
   avgRating: number | null;
   reviewCount: number;
@@ -29,11 +27,10 @@ export default function AgentDirectory() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [search, setSearch] = useState('');
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sort, setSort] = useState<SortOption>('top_rated');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const enrichAgents = async (base: { id: string; full_name: string | null; username: string | null; avatar_url: string | null; verification_status: string; lasrera_id: string | null }[]): Promise<AgentProfile[]> => {
+  const enrichAgents = async (base: { id: string; full_name: string | null; username: string | null; avatar_url: string | null; lasrera_id: string | null }[]): Promise<AgentProfile[]> => {
     if (base.length === 0) return [];
     const ids = base.map(a => a.id);
 
@@ -67,18 +64,15 @@ export default function AgentDirectory() {
     });
   };
 
-  const fetchAgents = useCallback(async (searchTerm: string, onlyVerified: boolean, offset: number) => {
+  const fetchAgents = useCallback(async (searchTerm: string, offset: number) => {
     let query = supabase
       .from('public_profiles')
-      .select('id, full_name, username, avatar_url, verification_status, lasrera_id')
+      .select('id, full_name, username, avatar_url, lasrera_id')
       .eq('role', 'agent')
       .not('username', 'is', null)
       .order('created_at', { ascending: false })
       .range(offset, offset + PAGE_SIZE - 1);
 
-    if (onlyVerified) {
-      query = query.eq('verification_status', 'verified');
-    }
     if (searchTerm.trim()) {
       query = query.or(`full_name.ilike.%${searchTerm.trim()}%,username.ilike.%${searchTerm.trim()}%,lasrera_id.ilike.%${searchTerm.trim()}%`);
     }
@@ -90,7 +84,7 @@ export default function AgentDirectory() {
   const fetchTopAgents = useCallback(async () => {
     const { data } = await supabase
       .from('public_profiles')
-      .select('id, full_name, username, avatar_url, verification_status, lasrera_id')
+      .select('id, full_name, username, avatar_url, lasrera_id')
       .eq('role', 'agent')
       .not('username', 'is', null)
       .limit(50);
@@ -111,13 +105,13 @@ export default function AgentDirectory() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       setLoading(true);
-      const data = await fetchAgents(search, verifiedOnly, 0);
+      const data = await fetchAgents(search, 0);
       setAgents(sortAgents(data, sort));
       setHasMore(data.length === PAGE_SIZE);
       setLoading(false);
     }, 300);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [search, verifiedOnly, sort, fetchAgents]);
+  }, [search, sort, fetchAgents]);
 
   const sortAgents = (list: AgentProfile[], sortBy: SortOption): AgentProfile[] => {
     const copy = [...list];
@@ -132,7 +126,7 @@ export default function AgentDirectory() {
 
   const handleLoadMore = async () => {
     setLoadingMore(true);
-    const more = await fetchAgents(search, verifiedOnly, agents.length);
+    const more = await fetchAgents(search, agents.length);
     setAgents(prev => sortAgents([...prev, ...more], sort));
     setHasMore(more.length === PAGE_SIZE);
     setLoadingMore(false);
@@ -155,7 +149,6 @@ export default function AgentDirectory() {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <p className="text-[13px] font-bold text-paper truncate">{a.full_name || 'Handova Agent'}</p>
-          <VerifiedBadge status={a.verification_status} size={12} />
         </div>
         <div className="flex items-center gap-2.5 mt-0.5">
           {a.avgRating !== null ? (
@@ -184,7 +177,7 @@ export default function AgentDirectory() {
       <div className="max-w-5xl mx-auto px-5 py-8">
         <div className="mb-6">
           <h1 className="text-[22px] font-black text-paper mb-1">Find an Agent</h1>
-          <p className="text-[13px] text-paper/40">Browse verified agents by rating and track record</p>
+          <p className="text-[13px] text-paper/40">Browse agents by rating and track record</p>
         </div>
 
         {topAgents.length > 0 && !search.trim() && (
@@ -210,14 +203,6 @@ export default function AgentDirectory() {
               className="w-full pl-11 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-[14px] text-paper placeholder:text-paper/25 focus:outline-none focus:border-gold transition-colors"
             />
           </div>
-          <button
-            onClick={() => setVerifiedOnly(v => !v)}
-            className={`px-4 py-3 rounded-xl text-[13px] font-bold whitespace-nowrap transition-colors flex items-center gap-2 ${
-              verifiedOnly ? 'bg-gold text-paper' : 'bg-white/5 text-paper/40 hover:text-paper/70'
-            }`}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" /> Verified Only
-          </button>
         </div>
 
         <div className="flex gap-2 mb-6">
@@ -248,8 +233,8 @@ export default function AgentDirectory() {
             <div className="w-16 h-16 bg-white/4 rounded-2xl flex items-center justify-center mb-4">
               <Users className="w-7 h-7 text-paper/20" />
             </div>
-            <p className="text-[15px] font-bold text-paper/40 mb-1">No agents match your filters</p>
-            <p className="text-[12px] text-paper/20">Try a different search or clear a filter.</p>
+            <p className="text-[15px] font-bold text-paper/40 mb-1">No agents found</p>
+            <p className="text-[12px] text-paper/20">Try a different name, username or LASRERA ID.</p>
           </div>
         ) : (
           <>

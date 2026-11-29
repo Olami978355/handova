@@ -3,14 +3,13 @@ import { formatNaira } from '../utils/format';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, List, SlidersHorizontal,
-  X, Home, Loader2, MapPin, Shield
+  X, Home, Loader2, MapPin
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PropertyMap } from '../components/map/PropertyMap';
 import { usePropertyMap } from '../hooks/usePropertyMap';
 import { Property, PropertyType, TransactionType } from '../types';
 import { Link } from 'react-router-dom';
-import { FilterBtn } from '../components/ui/FilterBtn';
 
 const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 
@@ -68,11 +67,6 @@ const MapPropertyCard = ({ property, selected, onClick }: {
             </span>
           )}
         </span>
-        {property.escrow_verified && (
-          <span className="flex items-center gap-0.5 text-[10px] font-bold text-gold">
-            <Shield className="w-2.5 h-2.5" /> Verified
-          </span>
-        )}
       </div>
     </div>
     <Link
@@ -95,7 +89,6 @@ export default function MapSearch() {
   const [transactionType, setTransactionType] = useState<TransactionType | 'all'>((searchParams.get('transaction') as TransactionType) || 'all');
   const [minPrice, setMinPrice] = useState(searchParams.get('min') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('max') || '');
-  const [verifiedOnly, setVerifiedOnly] = useState(searchParams.get('verified') === 'true');
   const syncTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -106,19 +99,17 @@ export default function MapSearch() {
       if (transactionType !== 'all') params.set('transaction', transactionType);
       if (minPrice) params.set('min', minPrice);
       if (maxPrice) params.set('max', maxPrice);
-      if (verifiedOnly) params.set('verified', 'true');
       setSearchParams(params, { replace: true });
     }, 300);
     return () => {
       if (syncTimeout.current) clearTimeout(syncTimeout.current);
     };
-  }, [type, transactionType, minPrice, maxPrice, verifiedOnly]);
+  }, [type, transactionType, minPrice, maxPrice]);
 
   const filters = {
     type, transactionType,
     minPrice: minPrice ? parseInt(minPrice) : undefined,
     maxPrice: maxPrice ? parseInt(maxPrice) : undefined,
-    verifiedOnly,
   };
 
   const { properties, loading, error } = usePropertyMap(filters);
@@ -129,7 +120,6 @@ export default function MapSearch() {
     setTransactionType('all');
     setMinPrice('');
     setMaxPrice('');
-    setVerifiedOnly(false);
   };
 
   const FilterContent = () => (
@@ -175,8 +165,6 @@ export default function MapSearch() {
         </div>
       </div>
 
-      {/* Verified filter */}
-      <FilterBtn label="✓ Verified only" active={verifiedOnly} onClick={() => setVerifiedOnly(!verifiedOnly)} />
     </div>
   );
 
@@ -255,7 +243,6 @@ export default function MapSearch() {
                     setTransactionType('all');
                     setMinPrice('');
                     setMaxPrice('');
-                    setVerifiedOnly(false);
                   }}
                   className="text-[12px] font-semibold text-gold hover:text-[#e0b030] transition-colors"
                 >

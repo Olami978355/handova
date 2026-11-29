@@ -81,10 +81,6 @@ export function CompareModal({ properties, onClose, onRemove }: CompareModalProp
                           <p className="text-[12px] text-paper/70">{p.land_size_value ? `${p.land_size_value} ${p.land_size_unit}` : '-'}</p>
                         </div>
                       )}
-                      <div>
-                        <p className="text-[10px] uppercase tracking-wider text-paper/35 mb-0.5">Verified</p>
-                        <p className="text-[12px] text-paper/70">{p.escrow_verified ? 'Yes' : 'No'}</p>
-                      </div>
                     </div>
 
                     <a

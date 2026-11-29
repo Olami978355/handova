@@ -51,7 +51,7 @@ export default function AboutPage() {
             {
               emoji: '😤',
               problem: 'Fake listings',
-              solution: 'Every landlord and agent must verify their NIN before listing. No NIN, no listing.',
+              solution: 'Landlords and agents submit a NIN document and one supporting government-issued ID for internal review before listing.',
             },
             {
               emoji: '💸',
@@ -126,7 +126,7 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {[
             { icon: Shield, title: 'Security First', desc: 'Every transaction on Handova is protected by our escrow system. Your money never touches the landlord\'s hands until you are satisfied.' },
-            { icon: CheckCircle, title: 'Verified Only', desc: 'We verify every landlord and agent with their NIN before they can list. No anonymous listings, no ghost landlords.' },
+            { icon: CheckCircle, title: 'Identity-Reviewed Listings', desc: 'Landlords and agents submit a NIN document and one supporting government-issued ID for internal review before listing. No anonymous listings.' },
             { icon: Users, title: 'Community Trust', desc: 'We build trust between strangers. A tenant from Imo state can safely rent from a landlord in Lagos without ever worrying about being scammed.' },
             { icon: Heart, title: 'Built for Nigerians', desc: 'We understand the Nigerian market — from agency fees to inspection wahala. We built Handova to solve real Nigerian problems with real solutions.' },
           ].map(({ icon: Icon, title, desc }) => (

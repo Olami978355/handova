@@ -18,7 +18,6 @@ import { AgencyFeeCard } from '../components/deal/AgencyFeeCard';
 import { LawyerReviewModal } from '../components/deal/LawyerReviewModal';
 import { supabase, requireValidSession } from '../lib/supabase';
 import { parseFunctionError } from '../lib/parseFunctionError';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useToast } from '../hooks/useToast';
 import { Toast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
@@ -299,12 +298,12 @@ export default function DealDetail() {
   const isLandlordDeal = !!deal.landlord_id && deal.landlord_id !== deal.agent_id;
 
   const parties = [
-    { label: 'Tenant', name: deal.profiles?.full_name || 'Tenant', initial: 'T', verification_status: deal.profiles?.verification_status, avatar_url: deal.profiles?.avatar_url },
+    { label: 'Tenant', name: deal.profiles?.full_name || 'Tenant', initial: 'T', avatar_url: deal.profiles?.avatar_url },
     ...(isLandlordDeal
-      ? [{ label: 'Landlord', name: deal.landlord?.full_name || 'Landlord', initial: 'L', verification_status: deal.landlord?.verification_status, avatar_url: deal.landlord?.avatar_url }]
+      ? [{ label: 'Landlord', name: deal.landlord?.full_name || 'Landlord', initial: 'L', avatar_url: deal.landlord?.avatar_url }]
       : []),
     ...(isAgentDeal
-      ? [{ label: 'Agent', name: deal.agent?.full_name || 'Agent', initial: 'A', verification_status: deal.agent?.verification_status, avatar_url: deal.agent?.avatar_url }]
+      ? [{ label: 'Agent', name: deal.agent?.full_name || 'Agent', initial: 'A', avatar_url: deal.agent?.avatar_url }]
       : []),
     ...(deal.accepted_delegates || []).map((d) => {
       const delegateName = d.delegate?.full_name || 'Delegate';
@@ -313,7 +312,6 @@ export default function DealDetail() {
           label: 'Handova',
           name: 'Handova',
           initial: 'H',
-          verification_status: 'verified',
           avatar_url: d.delegate?.avatar_url,
         };
       }
@@ -325,7 +323,6 @@ export default function DealDetail() {
         label: `${principalRole}'s Delegate`,
         name: delegateName,
         initial: delegateName.charAt(0).toUpperCase(),
-        verification_status: d.delegate?.verification_status,
         avatar_url: d.delegate?.avatar_url,
       };
     }),
@@ -1140,7 +1137,7 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
                     </div>
                     <div>
                       <p className="text-[10px] text-paper/30 uppercase tracking-wider">{p.label}</p>
-                      <p className="text-[12px] font-semibold text-paper flex items-center gap-1"><span>{p.name}</span><VerifiedBadge status={p.verification_status} size={12} /></p>
+                      <p className="text-[12px] font-semibold text-paper flex items-center gap-1"><span>{p.name}</span></p>
                     </div>
                   </div>
                 ))}

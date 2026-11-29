@@ -17,8 +17,6 @@ interface PublicProfileData {
   username: string | null;
   avatar_url: string | null;
   role: string;
-  verification_status: string;
-  nin_verified: boolean;
   lasrera_id: string | null;
   created_at: string;
   phone: string | null;
@@ -192,7 +190,6 @@ export default function PublicProfile() {
     return <CompanyPublicPage profile={profile} />;
   }
 
-  const isVerified = profile.verification_status === 'verified';
   const joinedDate = new Date(profile.created_at).toLocaleDateString('en-NG', {
     month: 'long',
     year: 'numeric',
@@ -245,12 +242,6 @@ export default function PublicProfile() {
                   <span className="text-[10px] tracking-[0.17em] uppercase text-[#D4AF37] font-bold">
                     {roleLabel}
                   </span>
-                  {isVerified && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#2A2416] text-[#D4AF37] text-[10px] font-bold uppercase tracking-wide">
-                      <BadgeCheck className="w-3.5 h-3.5" />
-                      Verified
-                    </span>
-                  )}
                 </div>
 
                 <h1 className="font-serif text-3xl sm:text-5xl leading-tight tracking-tight text-[#F2F0E9]">

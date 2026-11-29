@@ -87,7 +87,7 @@ export default function Login() {
 
   const features = [
     { icon: Shield, label: 'Escrow-protected payments' },
-    { icon: BadgeCheck, label: 'NIN-verified landlords and agents' },
+    { icon: BadgeCheck, label: 'Identity-reviewed landlords and agents' },
     { icon: MessageSquare, label: 'Real-time chat and notifications' },
     { icon: History, label: 'Permanent deal audit trail' },
   ];

@@ -83,7 +83,7 @@ export function useAdmin() {
 
        const { data: privateData } = await supabase
   .from('profiles_private')
-  .select('*')
+  .select('id, nin, nin_doc_url')
   .in('id', userIds);
 if (privateData) {
   privateMap = Object.fromEntries(privateData.map(p => [p.id, p]));
@@ -194,104 +194,6 @@ if (privateData) {
     }
   };
 
-  // ✅ Fixed — direct table update instead of relying on Edge Function
-  const approveVerification = async (requestId: string, userId: string) => {
-    setLoading(true);
-    try {
-      // Update verification_requests
-      const { error: reqError } = await supabase
-        .from('verification_requests')
-        .update({
-          status: 'approved',
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: profile?.id,
-        })
-        .eq('id', requestId);
-      if (reqError) throw reqError;
-
-      // Update profile verification status
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ verification_status: 'verified' })
-        .eq('id', userId);
-      if (profileError) throw profileError;
-
-      // Log the action
-      await supabase.from('admin_logs').insert({
-        actor_id: profile?.id,
-        action: 'verification_approved',
-        target_id: userId,
-        target_type: 'profile',
-        details: { request_id: requestId },
-      });
-
-      // Notify user
-      await supabase.from('notifications').insert({
-        user_id: userId,
-        title: 'Verification Approved',
-        body: 'Congratulations! Your identity has been verified. Your listings can now go live instantly.',
-        type: 'verification_approved',
-        link: '/profile',
-      });
-
-      await fetchPendingVerifications();
-      return { success: true };
-    } catch (err: any) {
-      setError(err.message);
-      return { success: false, error: err.message };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ✅ Fixed — direct table update
-  const rejectVerification = async (requestId: string, userId: string, notes: string) => {
-    setLoading(true);
-    try {
-      const { error: reqError } = await supabase
-        .from('verification_requests')
-        .update({
-          status: 'rejected',
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: profile?.id,
-          rejection_notes: notes,
-        })
-        .eq('id', requestId);
-      if (reqError) throw reqError;
-
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ verification_status: 'rejected' })
-        .eq('id', userId);
-      if (profileError) throw profileError;
-
-      await supabase.from('admin_logs').insert({
-        actor_id: profile?.id,
-        action: 'verification_rejected',
-        target_id: userId,
-        target_type: 'profile',
-        details: { request_id: requestId, reason: notes },
-      });
-
-      await supabase.from('notifications').insert({
-        user_id: userId,
-        title: 'Verification Needs Attention',
-        body: `Your verification was not approved. Reason: ${notes}. Please resubmit with the correct documents.`,
-        type: 'verification_rejected',
-        link: '/verification',
-      });
-
-      await fetchPendingVerifications();
-      return { success: true };
-    } catch (err: any) {
-      setError(err.message);
-      return { success: false, error: err.message };
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ✅ Fixed — direct table update instead of Edge Function
   const updateUserRole = async (targetUserId: string, newRole: UserRole) => {
     if (!isAdmin) return { success: false, error: 'Unauthorized' };
     setLoading(true);
@@ -401,8 +303,6 @@ if (privateData) {
     setPendingVerifications,
     setProperties,
     setLogs,
-    approveVerification,
-    rejectVerification,
     updateUserRole,
     suspendUser,
     moderateProperty,

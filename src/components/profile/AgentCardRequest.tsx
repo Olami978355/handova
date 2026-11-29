@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CreditCard, Clock, CheckCircle2, XCircle, Loader2, Shield } from 'lucide-react';
+import { CreditCard, Clock,  XCircle, Loader2, Shield } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
@@ -72,7 +72,7 @@ export const AgentCardRequest: React.FC = () => {
           </div>
         </div>
         <p className="text-[12px] text-white/40 leading-relaxed">
-          Complete NIN verification first to become eligible for a Handova Verified Agent Digital ID Card.
+          Complete Handova's internal identity review first to become eligible for a Handova Agent Digital ID Card.
         </p>
       </div>
     );
@@ -94,7 +94,7 @@ export const AgentCardRequest: React.FC = () => {
         </div>
         <div>
           <h3 className="text-[14px] font-bold text-white">Handova Digital ID</h3>
-          <p className="text-[11px] text-white/30">Show this to tenants in person to verify your identity</p>
+          <p className="text-[11px] text-white/30">Present this card so tenants can open your Handova profile</p>
         </div>
       </div>
 
@@ -165,7 +165,7 @@ const DigitalIDCard: React.FC<{ cardId: string }> = ({ cardId }) => {
       />
       <div className="relative flex items-start justify-between mb-4">
         <div>
-          <p className="text-[10px] font-bold text-gold uppercase tracking-widest mb-0.5">Verified Agent</p>
+          <p className="text-[10px] font-bold text-gold uppercase tracking-widest mb-0.5">Handova Agent</p>
           <p className="text-[16px] font-black text-white">Handova ID</p>
         </div>
         <Shield className="w-6 h-6 text-gold" />
@@ -182,15 +182,12 @@ const DigitalIDCard: React.FC<{ cardId: string }> = ({ cardId }) => {
         <div className="min-w-0">
           <p className="text-[15px] font-bold text-white truncate">{profile?.full_name}</p>
           <p className="text-[11px] text-white/50 font-mono">{cardId || profile?.agent_id}</p>
-          <p className="text-[10px] text-gold font-semibold mt-1 flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" /> NIN Verified
-          </p>
         </div>
       </div>
 
       <div className="relative mt-4 pt-4 border-t border-white/10 flex items-center justify-between">
         <p className="text-[10px] text-white/30 leading-relaxed max-w-[180px]">
-          Scan to verify this agent's profile on Handova
+          Scan to view this agent's Handova profile
         </p>
         <img
           src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&bgcolor=0a1f11&color=ffffff&data=${encodeURIComponent(profileUrl)}`}

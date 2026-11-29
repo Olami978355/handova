@@ -38,6 +38,19 @@ serve(async (req) => {
 
     if (reqError || !verificationRequest) throw new Error('Verification request not found');
 
+    const requestType = verificationRequest.request_type as string | null;
+
+    const allowedByRequestType: Record<string, string[]> = {
+      identity: ['nin_doc_url'],
+      company: ['nin_doc_url', 'business_reg_url'],
+      // Historical combined requests remain viewable for administrative reference.
+      legacy_combined: ['nin_doc_url', 'business_reg_url', 'lasrera_doc_url'],
+    };
+
+    if (!requestType || !allowedByRequestType[requestType]?.includes(docType)) {
+      throw new Error('This document type is not valid for this verification request');
+    }
+
     const filePath = verificationRequest[docType] as string | null;
     if (!filePath) throw new Error(`No ${docType} on file for this request`);
 
@@ -45,6 +58,14 @@ serve(async (req) => {
     const bucketMarker = '/verification-docs/';
     if (filePath.includes(bucketMarker)) {
       objectPath = filePath.split(bucketMarker)[1].split('?')[0];
+    }
+
+    if (
+      !objectPath ||
+      !objectPath.startsWith(`${verificationRequest.user_id}/`) ||
+      objectPath.includes('..')
+    ) {
+      throw new Error('Verification document path is invalid');
     }
 
     const { data: signedData, error: signedError } = await adminSupabase.storage
