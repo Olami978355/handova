@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  Menu, X, LogOut, LayoutDashboard,
+  Menu, X, LogOut, LayoutDashboard, Crown,
   MessageSquare, Shield, Plus, ChevronRight,
   FileText, HelpCircle, Home, MapPin, Users, ChevronDown, Scale
 } from 'lucide-react';
@@ -116,6 +116,14 @@ export default function Navbar() {
                 >
                   <LayoutDashboard className="w-4 h-4" />
                   Dashboard
+                </Link>
+                <Link
+                  to="/subscription"
+                  className={`text-[13px] font-semibold transition-colors ${
+                    location.pathname === '/subscription' ? 'text-gold' : 'text-paper/65 hover:text-paper'
+                  }`}
+                >
+                  Plans
                 </Link>
                 <NotificationBell />
                 <Link
@@ -249,6 +257,13 @@ export default function Navbar() {
                       className="flex items-center gap-3 py-2.5 px-2.5 rounded-xl text-[14px] font-semibold text-paper hover:bg-white/5 transition-colors"
                     >
                       <LayoutDashboard className="w-[18px] h-[18px] text-gold" /> Dashboard
+                    </Link>
+                    <Link
+                      to="/subscription"
+                      onClick={() => setIsOpen(false)}
+                      className="flex items-center gap-3 py-2.5 px-2.5 rounded-xl text-[14px] font-semibold text-paper hover:bg-white/5 transition-colors"
+                    >
+                      <Crown className="w-[18px] h-[18px] text-gold" /> Plans and Subscriptions
                     </Link>
                     <Link
                       to="/messages"

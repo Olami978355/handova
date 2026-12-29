@@ -43,6 +43,7 @@ import MyLegalRequestsPage from './pages/legal/MyLegalRequestsPage';
 import LegalEngagementWorkspacePage from './pages/legal/LegalEngagementWorkspacePage';
 import LegalRequestInboxPage from './pages/lawyer/LegalRequestInboxPage';
 import SavedProperties from './pages/SavedProperties';
+import SubscriptionPage from './pages/SubscriptionPage';
 import MyDelegates from './pages/MyDelegates';
 
 const SuspendedScreen = () => (
@@ -146,6 +147,7 @@ function AppInner() {
             <Route path="lawyer/verification" element={<ProtectedRoute><LawyerVerificationPage /></ProtectedRoute>} />
             <Route path="lawyer/requests" element={<ProtectedRoute><LegalRequestInboxPage /></ProtectedRoute>} />
             <Route path="lawyer/bookings" element={<ProtectedRoute><LawyerBookingsPage /></ProtectedRoute>} />
+            <Route path="subscription" element={<ProtectedRoute><SubscriptionPage /></ProtectedRoute>} />
             <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="landlord/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="agent/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

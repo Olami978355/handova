@@ -38,6 +38,27 @@ BEGIN
   v_amount := NEW.amount;
 
   IF v_payment_method = 'paystack' AND NEW.provider_reference IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1
+      FROM public.deal_payment_records r
+      WHERE r.provider_reference = NEW.provider_reference
+        AND (
+          r.deal_id <> v_deal_id
+          OR r.installment_id IS DISTINCT FROM NEW.installment_id
+          OR r.amount IS DISTINCT FROM NEW.amount
+          OR r.currency <> 'NGN'
+          OR r.payment_method <> 'paystack'
+          OR (
+            r.paystack_transaction_id IS NOT NULL
+            AND NEW.paystack_transaction_id IS NOT NULL
+            AND r.paystack_transaction_id <> NEW.paystack_transaction_id
+          )
+        )
+    ) THEN
+      RAISE EXCEPTION
+        'Installment payment reference is already assigned to another deal or installment';
+    END IF;
+
     INSERT INTO public.deal_payment_records (
       deal_id,
       installment_id,
@@ -66,17 +87,37 @@ BEGIN
     )
     ON CONFLICT (provider_reference)
     DO UPDATE SET
-      payment_status = EXCLUDED.payment_status,
+      payment_status = CASE
+        WHEN public.deal_payment_records.payment_status
+          IN ('successful', 'refunded', 'manual_review')
+          THEN public.deal_payment_records.payment_status
+        WHEN public.deal_payment_records.payment_status = 'failed'
+          AND EXCLUDED.payment_status = 'pending'
+          THEN 'failed'
+        ELSE EXCLUDED.payment_status
+      END,
       paystack_transaction_id = coalesce(
-        EXCLUDED.paystack_transaction_id,
-        public.deal_payment_records.paystack_transaction_id
+        public.deal_payment_records.paystack_transaction_id,
+        EXCLUDED.paystack_transaction_id
       ),
-      verified_at = coalesce(
-        EXCLUDED.verified_at,
-        public.deal_payment_records.verified_at
-      ),
+      verified_at = CASE
+        WHEN public.deal_payment_records.payment_status
+          IN ('successful', 'refunded', 'manual_review')
+          THEN public.deal_payment_records.verified_at
+        WHEN EXCLUDED.payment_status = 'successful'
+          THEN coalesce(
+            EXCLUDED.verified_at,
+            public.deal_payment_records.verified_at,
+            now()
+          )
+        ELSE NULL
+      END,
+      description = EXCLUDED.description,
       metadata = public.deal_payment_records.metadata || EXCLUDED.metadata,
-      updated_at = now();
+      updated_at = now()
+    WHERE public.deal_payment_records.deal_id = EXCLUDED.deal_id
+      AND public.deal_payment_records.installment_id
+          IS NOT DISTINCT FROM EXCLUDED.installment_id;
   END IF;
 
   RETURN NEW;
@@ -96,7 +137,38 @@ REVOKE ALL ON FUNCTION public.handova_sync_deal_payment_record()
   FROM PUBLIC, anon, authenticated;
 
 
--- Backfill existing successful Paystack installment payments.
+-- Refuse to merge a provider reference belonging to another deal/installment.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.deal_installment_payments ip
+    JOIN public.deal_installments i ON i.id = ip.installment_id
+    JOIN public.deal_installment_plans p ON p.id = i.plan_id
+    JOIN public.deal_payment_records r
+      ON r.provider_reference = ip.provider_reference
+    WHERE lower(coalesce(ip.provider, '')) = 'paystack'
+      AND ip.provider_reference IS NOT NULL
+      AND (
+        r.deal_id <> p.deal_id
+        OR r.installment_id IS DISTINCT FROM ip.installment_id
+        OR r.amount IS DISTINCT FROM ip.amount
+        OR r.currency <> 'NGN'
+        OR r.payment_method <> 'paystack'
+        OR (
+          r.paystack_transaction_id IS NOT NULL
+          AND ip.paystack_transaction_id IS NOT NULL
+          AND r.paystack_transaction_id <> ip.paystack_transaction_id
+        )
+      )
+  ) THEN
+    RAISE EXCEPTION
+      'Installment ledger backfill found a provider reference linked to a different deal or installment';
+  END IF;
+END;
+$$;
+
+-- Backfill and reconcile existing Paystack installment payment records.
 INSERT INTO public.deal_payment_records (
   deal_id,
   installment_id,
@@ -133,7 +205,41 @@ JOIN public.deal_installment_plans p ON p.id = i.plan_id
 WHERE lower(coalesce(ip.provider, '')) = 'paystack'
   AND ip.provider_reference IS NOT NULL
 ON CONFLICT (provider_reference)
-DO NOTHING;
+DO UPDATE SET
+  amount = EXCLUDED.amount,
+  currency = EXCLUDED.currency,
+  payment_method = EXCLUDED.payment_method,
+  payment_status = CASE
+    WHEN public.deal_payment_records.payment_status
+      IN ('successful', 'refunded', 'manual_review')
+      THEN public.deal_payment_records.payment_status
+    WHEN public.deal_payment_records.payment_status = 'failed'
+      AND EXCLUDED.payment_status = 'pending'
+      THEN 'failed'
+    ELSE EXCLUDED.payment_status
+  END,
+  paystack_transaction_id = COALESCE(
+    public.deal_payment_records.paystack_transaction_id,
+    EXCLUDED.paystack_transaction_id
+  ),
+  verified_at = CASE
+    WHEN public.deal_payment_records.payment_status
+      IN ('successful', 'refunded', 'manual_review')
+      THEN public.deal_payment_records.verified_at
+    WHEN EXCLUDED.payment_status = 'successful'
+      THEN COALESCE(
+        EXCLUDED.verified_at,
+        public.deal_payment_records.verified_at,
+        now()
+      )
+    ELSE NULL
+  END,
+  description = EXCLUDED.description,
+  metadata = public.deal_payment_records.metadata || EXCLUDED.metadata,
+  updated_at = now()
+WHERE public.deal_payment_records.deal_id = EXCLUDED.deal_id
+  AND public.deal_payment_records.installment_id
+      IS NOT DISTINCT FROM EXCLUDED.installment_id;
 
 
 -- Recreate plan creation so the schedule covers only the unpaid balance.

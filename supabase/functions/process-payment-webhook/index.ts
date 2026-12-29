@@ -265,10 +265,552 @@ serve(async (req) => {
       return await handleRefundEvent(body, supabase);
     }
 
+
+    // Paystack creates the recurring subscription separately from the
+    // initial charge. Persist its identifiers and server-only credentials.
+    if (body.event === 'subscription.create') {
+      const data = body.data ?? {};
+      const subscriptionCode = data.subscription_code;
+      const planCode = typeof data.plan === 'string'
+        ? data.plan
+        : data.plan?.plan_code;
+      const customerEmail = String(data.customer?.email ?? '').toLowerCase();
+      const customerCode = data.customer?.customer_code ?? null;
+      const authorizationCode =
+        typeof data.authorization === 'object'
+          ? data.authorization?.authorization_code ?? null
+          : null;
+
+      if (!subscriptionCode || !planCode || !customerEmail) {
+        throw new Error('Subscription creation event is missing required identifiers');
+      }
+
+      const { data: candidates, error: candidateError } = await supabase
+        .from('company_subscriptions')
+        .select('id,company_user_id,provider_subscription_code')
+        .eq('billing_method', 'automatic')
+        .eq('paystack_plan_code', planCode)
+        .in('status', ['pending', 'active']);
+
+      if (candidateError) throw candidateError;
+
+      const matches = [];
+      for (const candidate of candidates ?? []) {
+        const { data: userResult, error: userError } =
+          await supabase.auth.admin.getUserById(candidate.company_user_id);
+
+        if (userError) throw userError;
+
+        if (
+          String(userResult?.user?.email ?? '').toLowerCase() === customerEmail
+        ) {
+          matches.push(candidate);
+        }
+      }
+
+      if (matches.length !== 1) {
+        throw new Error(
+          `Expected one matching automatic subscription for ${customerEmail}; found ${matches.length}`,
+        );
+      }
+
+      const matched = matches[0];
+
+      if (
+        matched.provider_subscription_code &&
+        matched.provider_subscription_code !== subscriptionCode
+      ) {
+        throw new Error('A different Paystack subscription is already linked to this account');
+      }
+
+      const { data: existingCode, error: existingCodeError } = await supabase
+        .from('company_subscriptions')
+        .select('id')
+        .eq('provider_subscription_code', subscriptionCode)
+        .maybeSingle();
+
+      if (existingCodeError) throw existingCodeError;
+
+      if (existingCode && existingCode.id !== matched.id) {
+        throw new Error('Paystack subscription code is already linked to another Handova subscription');
+      }
+
+      const nextPaymentDate = data.next_payment_date
+        ? new Date(data.next_payment_date).toISOString()
+        : null;
+
+      const { error: updateError } = await supabase
+        .from('company_subscriptions')
+        .update({
+          provider_subscription_code: subscriptionCode,
+          provider_customer_code: customerCode,
+          next_payment_at: nextPaymentDate,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', matched.id);
+
+      if (updateError) throw updateError;
+
+      const { error: credentialError } = await supabase
+        .from('company_subscription_provider_credentials')
+        .upsert({
+          subscription_id: matched.id,
+          provider: 'paystack',
+          email_token: data.email_token ?? null,
+          authorization_code: authorizationCode,
+          customer_code: customerCode,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'subscription_id' });
+
+      if (credentialError) throw credentialError;
+
+      return jsonResponse({
+        success: true,
+        subscription_created: true,
+        subscription_id: matched.id,
+      });
+    }
+
+    // Record failed recurring invoices idempotently. A failed invoice
+    // is not a successful charge or a refund.
+    if (body.event === 'invoice.payment_failed') {
+      const data = body.data ?? {};
+      const subscriptionCode =
+        data.subscription?.subscription_code ??
+        data.subscription_code;
+
+      const invoiceCode = data.invoice_code;
+      const amountKobo = Number(data.amount);
+
+      if (
+        typeof subscriptionCode !== 'string' ||
+        !subscriptionCode.trim() ||
+        typeof invoiceCode !== 'string' ||
+        !invoiceCode.trim() ||
+        !Number.isSafeInteger(amountKobo) ||
+        amountKobo <= 0
+      ) {
+        throw new Error('Failed subscription invoice is missing valid subscription, invoice, or amount details');
+      }
+
+      const { data: completion, error: completionError } = await supabase.rpc(
+        'handova_record_failed_subscription_invoice',
+        {
+          p_subscription_code: subscriptionCode,
+          p_invoice_code: invoiceCode,
+          p_amount_kobo: amountKobo,
+          p_reason: typeof data.description === 'string'
+            ? data.description
+            : 'Paystack subscription invoice payment failed',
+          p_invoice_data: data,
+        },
+      );
+
+      if (completionError) throw completionError;
+      if (!completion?.recorded) {
+        throw new Error('Failed subscription invoice was not recorded');
+      }
+
+      return jsonResponse({
+        success: true,
+        subscription_payment_failed: true,
+        already_processed: Boolean(completion.already_processed),
+        subscription_id: completion.subscription_id,
+      });
+    }
+
+    // Reconcile the final invoice status only against an existing failure
+    // record. A successful invoice must also have a verified charge.success row.
+    if (body.event === 'invoice.update') {
+      const data = body.data ?? {};
+      const subscriptionCode =
+        data.subscription?.subscription_code ??
+        data.subscription_code;
+      const invoiceCode = data.invoice_code;
+      const amountKobo = Number(data.amount);
+      const invoiceStatus =
+        data.paid === true || data.status === 'paid'
+          ? 'success'
+          : data.status;
+      const transactionReference = data.transaction?.reference ?? null;
+
+      if (
+        typeof subscriptionCode !== 'string' ||
+        !subscriptionCode.trim() ||
+        typeof invoiceCode !== 'string' ||
+        !invoiceCode.trim() ||
+        !Number.isSafeInteger(amountKobo) ||
+        amountKobo <= 0 ||
+        typeof invoiceStatus !== 'string'
+      ) {
+        throw new Error('Invoice update is missing valid subscription, invoice, amount, or status details');
+      }
+
+      const paidAt = typeof data.paid_at === 'string'
+        ? data.paid_at
+        : null;
+
+      const { data: reconciliation, error: reconciliationError } =
+        await supabase.rpc('handova_reconcile_subscription_invoice_update', {
+          p_subscription_code: subscriptionCode,
+          p_invoice_code: invoiceCode,
+          p_invoice_status: invoiceStatus,
+          p_amount_kobo: amountKobo,
+          p_transaction_reference: transactionReference,
+          p_paid_at: paidAt,
+          p_invoice_data: data,
+        });
+
+      if (reconciliationError) throw reconciliationError;
+
+      return jsonResponse({
+        success: true,
+        invoice_update_processed: true,
+        invoice_record_found: Boolean(reconciliation?.invoice_record_found),
+        invoice_status: reconciliation?.invoice_status ?? invoiceStatus,
+      });
+    }
+
+    if (body.event === 'subscription.not_renew') {
+      const subscriptionCode = body.data?.subscription_code;
+      if (!subscriptionCode) {
+        throw new Error('Non-renewing event is missing its subscription code');
+      }
+
+      const { error: updateError } = await supabase
+        .from('company_subscriptions')
+        .update({
+          auto_renew_enabled: false,
+          cancel_at_period_end: true,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('provider_subscription_code', subscriptionCode)
+        .in('status', ['active', 'past_due']);
+
+      if (updateError) throw updateError;
+
+      return jsonResponse({ success: true, subscription_non_renewing: true });
+    }
+
+    if (body.event === 'subscription.disable') {
+      const subscriptionCode = body.data?.subscription_code;
+      if (!subscriptionCode) {
+        throw new Error('Subscription disable event is missing its subscription code');
+      }
+
+      const disabledAt = new Date().toISOString();
+
+      // A pending subscription has not established a paid period.
+      const { error: pendingError } = await supabase
+        .from('company_subscriptions')
+        .update({
+          status: 'cancelled',
+          auto_renew_enabled: false,
+          cancel_at_period_end: true,
+          cancelled_at: disabledAt,
+          updated_at: disabledAt,
+        })
+        .eq('provider_subscription_code', subscriptionCode)
+        .eq('status', 'pending');
+
+      if (pendingError) throw pendingError;
+
+      // Keep active/past_due access until the already-paid period ends.
+      const { error: preserveError } = await supabase
+        .from('company_subscriptions')
+        .update({
+          auto_renew_enabled: false,
+          cancel_at_period_end: true,
+          cancelled_at: disabledAt,
+          updated_at: disabledAt,
+        })
+        .eq('provider_subscription_code', subscriptionCode)
+        .in('status', ['active', 'past_due'])
+        .gt('current_period_end', disabledAt);
+
+      if (preserveError) throw preserveError;
+
+      // If there is no remaining paid period, access can end now.
+      const { error: expireError } = await supabase
+        .from('company_subscriptions')
+        .update({
+          status: 'cancelled',
+          auto_renew_enabled: false,
+          cancel_at_period_end: true,
+          cancelled_at: disabledAt,
+          updated_at: disabledAt,
+        })
+        .eq('provider_subscription_code', subscriptionCode)
+        .in('status', ['active', 'past_due'])
+        .or(`current_period_end.is.null,current_period_end.lte.${disabledAt}`);
+
+      if (expireError) throw expireError;
+
+      return jsonResponse({ success: true, subscription_disabled: true });
+    }
+
     if (body.event !== 'charge.success') {
       return new Response(JSON.stringify({ message: 'Event ignored' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
+      });
+    }
+
+    // Subscription payments are verified and activated independently.
+    if (
+      body.data?.metadata?.payment_type === 'company_subscription' &&
+      body.data?.metadata?.subscription_payment_id
+    ) {
+      const incomingReference = body.data?.reference;
+      const incomingMetadata = body.data?.metadata ?? {};
+
+      if (!incomingReference) {
+        throw new Error('Subscription webhook is missing its payment reference');
+      }
+
+      const verificationResponse = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(incomingReference)}`,
+        { headers: { Authorization: `Bearer ${paystackSecret}` } },
+      );
+
+      const verificationResult = await verificationResponse.json();
+      const transaction = verificationResult?.data;
+      const metadata = transaction?.metadata ?? {};
+
+      if (
+        !verificationResponse.ok ||
+        verificationResult?.status !== true ||
+        transaction?.status !== 'success'
+      ) {
+        throw new Error('Paystack could not verify the subscription transaction as successful');
+      }
+
+      const amountKobo = Number(transaction.amount);
+      const transactionId = Number(transaction.id);
+
+      const expectedPrices: Record<string, Record<string, number>> = {
+        pro: { monthly: 950000, yearly: 9500000 },
+        pro_max: { monthly: 2450000, yearly: 24500000 },
+      };
+
+      const expectedAmount =
+        expectedPrices[String(metadata.plan_code)]?.[String(metadata.billing_interval)];
+
+      if (
+        transaction.reference !== incomingReference ||
+        transaction.currency !== 'NGN' ||
+        metadata.payment_type !== 'company_subscription' ||
+        metadata.subscription_id !== incomingMetadata.subscription_id ||
+        metadata.subscription_payment_id !== incomingMetadata.subscription_payment_id ||
+        metadata.user_id !== incomingMetadata.user_id ||
+        metadata.plan_code !== incomingMetadata.plan_code ||
+        metadata.billing_interval !== incomingMetadata.billing_interval ||
+        !expectedAmount ||
+        amountKobo !== expectedAmount ||
+        !Number.isSafeInteger(transactionId) ||
+        transactionId <= 0
+      ) {
+        throw new Error('Verified subscription transaction does not match its checkout reservation');
+      }
+
+      const { data: reservedPayment, error: paymentLookupError } = await supabase
+        .from('company_subscription_payments')
+        .select('id,subscription_id,amount,status,provider_reference,metadata')
+        .eq('provider_reference', incomingReference)
+        .maybeSingle();
+
+      if (paymentLookupError) throw paymentLookupError;
+
+      if (
+        !reservedPayment ||
+        reservedPayment.id !== metadata.subscription_payment_id ||
+        reservedPayment.subscription_id !== metadata.subscription_id ||
+        Number(reservedPayment.amount) * 100 !== amountKobo ||
+        reservedPayment.provider_reference !== incomingReference
+      ) {
+        throw new Error('Subscription payment reservation does not match the verified transaction');
+      }
+
+      const { data: subscription, error: subscriptionLookupError } = await supabase
+        .from('company_subscriptions')
+        .select('id,company_user_id,plan_code,billing_interval,status')
+        .eq('id', metadata.subscription_id)
+        .maybeSingle();
+
+      if (subscriptionLookupError) throw subscriptionLookupError;
+
+      if (
+        !subscription ||
+        subscription.company_user_id !== metadata.user_id ||
+        subscription.plan_code !== metadata.plan_code ||
+        subscription.billing_interval !== metadata.billing_interval
+      ) {
+        throw new Error('Subscription owner or plan does not match the verified transaction');
+      }
+
+      const { data: activation, error: activationError } = await supabase.rpc(
+        'handova_activate_company_subscription',
+        {
+          p_reference: incomingReference,
+          p_transaction_id: transactionId,
+          p_amount_kobo: amountKobo,
+          p_paid_at: transaction.paid_at ?? new Date().toISOString(),
+        },
+      );
+
+      if (activationError) throw activationError;
+      if (!activation?.completed) {
+        throw new Error('Atomic subscription activation did not confirm success');
+      }
+
+      return jsonResponse({
+        success: true,
+        subscription_payment: true,
+        already_processed: Boolean(activation.already_processed),
+        subscription_id: activation.subscription_id,
+      });
+    }
+
+
+    // Subsequent automatic renewals do not have the initial checkout's
+    // subscription_payment_id. Identify them using the verified customer
+    // and plan, then complete them through the recurring-payment RPC.
+    if (
+      body.data?.plan &&
+      !body.data?.metadata?.subscription_payment_id
+    ) {
+      const incomingReference = body.data?.reference;
+      if (!incomingReference) {
+        throw new Error('Recurring subscription charge is missing its reference');
+      }
+
+      const verificationResponse = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(incomingReference)}`,
+        { headers: { Authorization: `Bearer ${paystackSecret}` } },
+      );
+
+      const verificationResult = await verificationResponse.json();
+      const transaction = verificationResult?.data;
+
+      if (
+        !verificationResponse.ok ||
+        verificationResult?.status !== true ||
+        transaction?.status !== 'success'
+      ) {
+        throw new Error('Paystack could not verify the recurring subscription charge');
+      }
+
+      const verifiedPlanCode = typeof transaction.plan === 'string'
+        ? transaction.plan
+        : transaction.plan?.plan_code;
+
+      const customerCode = transaction.customer?.customer_code;
+      const transactionId = Number(transaction.id);
+      const amountKobo = Number(transaction.amount);
+
+      if (
+        transaction.reference !== incomingReference ||
+        transaction.currency !== 'NGN' ||
+        !verifiedPlanCode ||
+        !customerCode ||
+        !Number.isSafeInteger(transactionId) ||
+        transactionId <= 0 ||
+        !Number.isSafeInteger(amountKobo) ||
+        amountKobo <= 0
+      ) {
+        throw new Error('Verified recurring transaction is missing valid subscription details');
+      }
+
+      const eventSubscriptionCode =
+        body.data?.subscription?.subscription_code ??
+        body.data?.subscription_code ??
+        transaction.subscription?.subscription_code ??
+        transaction.subscription_code ??
+        null;
+
+      let subscriptionQuery = supabase
+        .from('company_subscriptions')
+        .select('id,provider_subscription_code,provider_customer_code,paystack_plan_code,plan_code,billing_interval,amount,status,billing_method,auto_renew_enabled')
+        .eq('provider_customer_code', customerCode)
+        .eq('paystack_plan_code', verifiedPlanCode)
+        .eq('billing_method', 'automatic')
+        .in(
+          'status',
+          typeof eventSubscriptionCode === 'string' && eventSubscriptionCode
+            ? ['active', 'pending', 'past_due', 'cancelled']
+            : ['active', 'pending', 'past_due'],
+        );
+
+      if (typeof eventSubscriptionCode === 'string' && eventSubscriptionCode) {
+        subscriptionQuery = subscriptionQuery.eq(
+          'provider_subscription_code',
+          eventSubscriptionCode,
+        );
+      }
+
+      const { data: matchingSubscriptions, error: subscriptionError } =
+        await subscriptionQuery.limit(2);
+
+      if (subscriptionError) throw subscriptionError;
+
+      if (!matchingSubscriptions || matchingSubscriptions.length !== 1) {
+        throw new Error(
+          `Recurring charge must match exactly one eligible Handova subscription; found ${matchingSubscriptions?.length ?? 0}`,
+        );
+      }
+
+      const subscription = matchingSubscriptions[0];
+
+      if (
+        !subscription.provider_subscription_code ||
+        subscription.provider_customer_code !== customerCode ||
+        subscription.paystack_plan_code !== verifiedPlanCode ||
+        (typeof eventSubscriptionCode === 'string' && eventSubscriptionCode &&
+          subscription.provider_subscription_code !== eventSubscriptionCode) ||
+        (subscription.auto_renew_enabled !== true && subscription.status === 'pending') ||
+        !['active', 'pending', 'past_due', 'cancelled'].includes(subscription.status)
+      ) {
+        throw new Error('Recurring charge does not match an eligible Handova subscription');
+      }
+
+      const expectedPrices: Record<string, Record<string, number>> = {
+        pro: { monthly: 950000, yearly: 9500000 },
+        pro_max: { monthly: 2450000, yearly: 24500000 },
+      };
+
+      const expectedAmount =
+        expectedPrices[subscription.plan_code]?.[subscription.billing_interval];
+
+      if (
+        !expectedAmount ||
+        amountKobo !== expectedAmount ||
+        Math.round(Number(subscription.amount) * 100) !== amountKobo
+      ) {
+        throw new Error('Recurring charge amount does not match the subscription price');
+      }
+
+      const { data: completion, error: completionError } = await supabase.rpc(
+        'handova_complete_automatic_subscription_payment',
+        {
+          p_subscription_code: subscription.provider_subscription_code,
+          p_reference: incomingReference,
+          p_transaction_id: transactionId,
+          p_amount_kobo: amountKobo,
+          p_paid_at: transaction.paid_at ?? new Date().toISOString(),
+        },
+      );
+
+      if (completionError) throw completionError;
+      if (!completion?.completed) {
+        throw new Error('Automatic subscription renewal was not confirmed');
+      }
+
+      return jsonResponse({
+        success: true,
+        automatic_subscription_renewal: true,
+        already_processed: Boolean(completion.already_processed),
+        requires_manual_review: Boolean(completion.requires_manual_review),
+        subscription_id: completion.subscription_id,
       });
     }
 
