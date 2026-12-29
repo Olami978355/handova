@@ -15,11 +15,6 @@ export const abbreviatePrice = (n: number) => {
   return `₦${n}`;
 };
 
-export const AGENT_FEE_PERCENTAGE = 0.10;
-
-export const calculateAgentFee = (price: number) => price * AGENT_FEE_PERCENTAGE;
-export const calculateTotalWithFee = (price: number) => price + calculateAgentFee(price);
-
 export const formatRelativeTime = (date: string | number | Date) => {
   const now = new Date();
   const then = new Date(date);

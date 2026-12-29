@@ -26,5 +26,4 @@ export const COLORS = {
   background: '#ffffff',
 };
 
-export const AGENT_FEE_PERCENTAGE = 0.10; // 10% of rent/sale price, paid by tenant to agent
-export const PLATFORM_FEE_PERCENTAGE = 0.02; // 2% of rent/sale price, deducted from landlord/agent payout
+export const PLATFORM_FEE_PERCENTAGE = 0.02; // Independent listings only; paid by the customer

@@ -14,7 +14,6 @@ interface DealDelegatePreviewProps {
     principal_full_name: string;
     can_sign: boolean;
     can_pay: boolean;
-    can_confirm_movein: boolean;
   };
   onResponded: () => void;
 }
@@ -28,7 +27,6 @@ export const DealDelegatePreview: React.FC<DealDelegatePreviewProps> = ({ previe
     const perms: string[] = [];
     if (preview.can_sign) perms.push('Sign the agreement');
     if (preview.can_pay) perms.push('Pay on their behalf');
-    if (preview.can_confirm_movein) perms.push('Confirm move-in');
     return perms;
   };
 

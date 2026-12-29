@@ -13,7 +13,6 @@ interface DelegateRelation {
   delegate_id: string;
   can_sign: boolean;
   can_pay: boolean;
-  can_confirm_movein: boolean;
   status: 'pending' | 'accepted' | 'declined' | 'revoked';
   deals?: { id: string; status: string; properties?: { title: string } };
   principal?: { full_name: string; avatar_url?: string };
@@ -24,7 +23,6 @@ const permissionLabels = (d: DelegateRelation) => {
   const perms: string[] = [];
   if (d.can_sign) perms.push('Sign');
   if (d.can_pay) perms.push('Pay');
-  if (d.can_confirm_movein) perms.push('Confirm move-in');
   return perms.join(' · ');
 };
 
@@ -120,7 +118,7 @@ export default function MyDelegates() {
             </div>
             <p className="text-[15px] font-bold text-paper/40 mb-1">No delegate relationships yet</p>
             <p className="text-[12px] text-paper/20 max-w-xs mb-4">
-              Delegates can sign, pay, or confirm move-in on your behalf for a specific deal. Add one from any active deal.
+              Delegates can sign agreements or pay on your behalf, depending on the permissions you grant. Add one from any active deal.
             </p>
             <button
               onClick={() => navigate('/dashboard')}

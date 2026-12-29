@@ -8,6 +8,7 @@ interface DealRow {
   status: string;
   amount: number;
   platform_fee: number | null;
+  agreement_fee: number | null;
   properties?: { transaction_type: string; listing_type: string }[] | null;
 }
 
@@ -29,7 +30,7 @@ export default function AnalyticsDashboard() {
       setError(null);
       const { data, error: fetchError } = await supabase
         .from('deals')
-        .select('id, status, amount, platform_fee, properties(transaction_type, listing_type)');
+        .select('id, status, amount, platform_fee, agreement_fee, properties(transaction_type, listing_type)');
       if (fetchError) throw fetchError;
       setDeals(data || []);
     } catch (err: unknown) {
@@ -84,7 +85,7 @@ export default function AnalyticsDashboard() {
 
   const revenueByType = Object.keys(DEAL_TYPE_LABELS).map(type => {
     const typeDeals = deals.filter(d => getDealType(d) === type && d.status === 'funds_released');
-    const revenue = typeDeals.reduce((sum, d) => sum + (d.platform_fee || (d.amount || 0) * 0.02) + (Number((d as any).agreement_fee) || 0), 0);
+    const revenue = typeDeals.reduce((sum, d) => sum + Number(d.platform_fee ?? 0) + Number(d.agreement_fee ?? 0), 0);
     return { type, label: DEAL_TYPE_LABELS[type], revenue, count: typeDeals.length };
   }).sort((a, b) => b.revenue - a.revenue);
 

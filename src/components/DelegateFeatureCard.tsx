@@ -61,9 +61,7 @@ export const DelegateFeatureCard: React.FC = () => {
               <p className="text-[10px] text-paper/35 uppercase tracking-wider font-bold mb-1">What a delegate can do</p>
               {[
                 'Sign the tenancy agreement',
-                'Pay into escrow',
-                'Confirm move-in',
-                'Attend a property inspection',
+                'Pay on your behalf',
               ].map(item => (
                 <div key={item} className="flex items-center gap-2.5">
                   <div className="w-5 h-5 bg-gold/10 rounded-full flex items-center justify-center flex-shrink-0">

@@ -57,6 +57,12 @@ export const requestPaystackRefund = async (
     return { ok: false, reason };
   };
 
+  if (Number(deal.fee_model_version) === 2) {
+    return await markFailed(
+      'Automatic refunds are disabled for split-payment deals until Paystack split reversal and recipient recovery are verified.',
+    );
+  }
+
   try {
     const secret = Deno.env.get('PAYSTACK_SECRET_KEY');
     if (!secret) return await markFailed('PAYSTACK_SECRET_KEY not set');

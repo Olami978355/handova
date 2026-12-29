@@ -38,6 +38,10 @@ import ContactPage from './pages/ContactPage';
 import LegalGuidePage from './pages/LegalGuidePage';
 import AgentDirectory from './pages/AgentDirectory';
 import LawyerDirectory from './pages/LawyerDirectory';
+import LegalServiceRequestPage from './pages/legal/LegalServiceRequestPage';
+import MyLegalRequestsPage from './pages/legal/MyLegalRequestsPage';
+import LegalEngagementWorkspacePage from './pages/legal/LegalEngagementWorkspacePage';
+import LegalRequestInboxPage from './pages/lawyer/LegalRequestInboxPage';
 import SavedProperties from './pages/SavedProperties';
 import MyDelegates from './pages/MyDelegates';
 
@@ -126,6 +130,9 @@ function AppInner() {
             <Route path="u/:username" element={<PublicProfile />} />
             <Route path="directory" element={<AgentDirectory />} />
             <Route path="lawyers" element={<LawyerDirectory />} />
+            <Route path="legal/request/:lawyerId" element={<ProtectedRoute><LegalServiceRequestPage /></ProtectedRoute>} />
+            <Route path="legal/requests" element={<ProtectedRoute><MyLegalRequestsPage /></ProtectedRoute>} />
+            <Route path="legal/engagement/:engagementId" element={<ProtectedRoute><LegalEngagementWorkspacePage /></ProtectedRoute>} />
             <Route path="saved" element={<ProtectedRoute><SavedProperties /></ProtectedRoute>} />
             <Route path="legal" element={<LegalPage />} />
             <Route path="faq" element={<FAQPage />} />
@@ -137,6 +144,7 @@ function AppInner() {
             <Route path="onboarding" element={<ProtectedRoute><OnboardingWizard /></ProtectedRoute>} />
             <Route path="verification" element={<ProtectedRoute><VerificationPage /></ProtectedRoute>} />
             <Route path="lawyer/verification" element={<ProtectedRoute><LawyerVerificationPage /></ProtectedRoute>} />
+            <Route path="lawyer/requests" element={<ProtectedRoute><LegalRequestInboxPage /></ProtectedRoute>} />
             <Route path="lawyer/bookings" element={<ProtectedRoute><LawyerBookingsPage /></ProtectedRoute>} />
             <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="landlord/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

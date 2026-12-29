@@ -15,7 +15,7 @@ export const useConversations = () => {
     try {
       const { data, error } = await supabase
         .from('conversations')
-        .select('*, properties(id, title, images, address, state, lga)')
+        .select('*, properties(id, title, images, address, state, lga), legal_service_requests(id, title, service_type, status)')
         .contains('participant_ids', [user.id])
         .order('last_message_at', { ascending: false, nullsFirst: false });
 

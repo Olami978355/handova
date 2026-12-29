@@ -10,7 +10,6 @@ interface DelegateRow {
   delegate_id: string;
   can_sign: boolean;
   can_pay: boolean;
-  can_confirm_movein: boolean;
   status: 'pending' | 'accepted' | 'declined' | 'revoked';
   principal?: { full_name: string };
   delegate?: { full_name: string };
@@ -37,7 +36,6 @@ export const DelegatesSection: React.FC<DelegatesSectionProps> = ({ dealId, isPr
   const [username, setUsername] = useState('');
   const [canSign, setCanSign] = useState(false);
   const [canPay, setCanPay] = useState(false);
-  const [canConfirmMovein, setCanConfirmMovein] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [respondingId, setRespondingId] = useState<string | null>(null);
@@ -132,7 +130,7 @@ export const DelegatesSection: React.FC<DelegatesSectionProps> = ({ dealId, isPr
 
   const handleInvite = async () => {
     if (!username.trim()) return;
-    if (!canSign && !canPay && !canConfirmMovein) {
+    if (!canSign && !canPay) {
       setInviteError('Grant at least one permission.');
       return;
     }
@@ -145,14 +143,13 @@ export const DelegatesSection: React.FC<DelegatesSectionProps> = ({ dealId, isPr
         body: {
           dealId,
           delegateUsername: cleanedUsername,
-          canSign, canPay, canConfirmMovein,
+          canSign, canPay,
         },
       });
       if (error) throw error;
       setUsername('');
       setCanSign(false);
       setCanPay(false);
-      setCanConfirmMovein(false);
       setShowInviteForm(false);
       setSuggestions([]);
       setShowSuggestions(false);
@@ -201,7 +198,6 @@ export const DelegatesSection: React.FC<DelegatesSectionProps> = ({ dealId, isPr
     const perms = [];
     if (d.can_sign) perms.push('Sign');
     if (d.can_pay) perms.push('Pay');
-    if (d.can_confirm_movein) perms.push('Confirm move-in');
     return perms.join(' · ');
   };
 
@@ -308,7 +304,6 @@ export const DelegatesSection: React.FC<DelegatesSectionProps> = ({ dealId, isPr
               { label: 'Can sign the agreement', checked: canSign, set: setCanSign },
               ...(isTenantPrincipal ? [
                 { label: 'Can pay on my behalf', checked: canPay, set: setCanPay },
-                { label: 'Can confirm move-in', checked: canConfirmMovein, set: setCanConfirmMovein },
               ] : []),
             ].map(opt => (
               <label key={opt.label} className="flex items-center gap-2 text-[11px] text-paper/60">

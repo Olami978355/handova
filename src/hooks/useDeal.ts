@@ -18,7 +18,6 @@ export function useDeal(dealId: string) {
     principal_full_name: string;
     can_sign: boolean;
     can_pay: boolean;
-    can_confirm_movein: boolean;
   } | null>(null);
 
   const fetchDeal = async () => {
@@ -82,7 +81,7 @@ export function useDeal(dealId: string) {
       let acceptedDelegates: AcceptedDelegate[] = [];
       const { data: delegateRows } = await supabase
         .from('deal_delegates')
-        .select('id, principal_id, delegate_id, can_sign, can_pay, can_confirm_movein')
+        .select('id, principal_id, delegate_id, can_sign, can_pay')
         .eq('deal_id', dealId)
         .eq('status', 'accepted');
 
@@ -300,13 +299,8 @@ export function useDeal(dealId: string) {
   const cancelDeal = (reason: string) => callEdgeFunction('cancel-deal', { reason });
   const cancelDealAsTenant = (reason: string) => callEdgeFunction('cancel-deal-tenant', { reason });
   const signAgreement = () => callEdgeFunction('sign-agreement');
-  const confirmMoveIn = () => callEdgeFunction('confirm-move-in');
-  const confirmHandover = () => callEdgeFunction('confirm-handover');
-  const releaseFunds = () => callEdgeFunction('release-funds');
   const generateAgreement = () => callEdgeFunction('generate-agreement');
   const markDisputed = (reason: string) => callEdgeFunction('mark-disputed', { reason });
-  const retryTransfer = () => callEdgeFunction('retry-deal-transfer');
-  const markTransferPaidManually = (note?: string) => callEdgeFunction('mark-transfer-paid-manually', { note });
 
   return {
     deal,
@@ -321,13 +315,8 @@ export function useDeal(dealId: string) {
     requestAgreementChanges,
     skipAgreement,
     signAgreement,
-    confirmMoveIn,
-    confirmHandover,
-    releaseFunds,
     generateAgreement,
     markDisputed,
-    retryTransfer,
-    markTransferPaidManually,
     cancelDeal,
     cancelDealAsTenant,
     isTenant: user?.id === deal?.tenant_id,

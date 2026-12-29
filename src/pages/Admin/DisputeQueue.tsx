@@ -20,9 +20,6 @@ export default function DisputeQueue() {
   const [selectedDispute, setSelectedDispute] = useState<InspectionBooking | null>(null);
   const [resolutionText, setResolutionText] = useState('');
   const [atFaultPartyId, setAtFaultPartyId] = useState<'landlord' | 'agent' | null>('landlord');
-  const [resolvingDealId, setResolvingDealId] = useState<string | null>(null);
-  const [dealResolutionNote, setDealResolutionNote] = useState('');
-  const [dealResolving, setDealResolving] = useState<{ id: string; outcome: 'release' | 'refund' } | null>(null);
 
   useEffect(() => { fetchDisputes(); }, []);
 
@@ -71,25 +68,6 @@ export default function DisputeQueue() {
     }
   };
 
-  const handleResolveDeal = async (dealId: string, outcome: 'release' | 'refund') => {
-    if (!dealResolutionNote.trim()) return;
-    setDealResolving({ id: dealId, outcome });
-    try {
-      if (!(await requireValidSession())) return;
-      const { error } = await supabase.functions.invoke('resolve-deal-dispute', {
-        body: { dealId, outcome, note: dealResolutionNote },
-      });
-      if (error) throw error;
-      setResolvingDealId(null);
-      setDealResolutionNote('');
-      await fetchDisputes();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to resolve dispute';
-      alert(msg);
-    } finally {
-      setDealResolving(null);
-    }
-  };
 
   if (loading) {
     return (
@@ -102,12 +80,12 @@ export default function DisputeQueue() {
 
   return (
     <div className="space-y-5" style={font}>
-      {/* Deal disputes: full escrow transactions flagged as disputed */}
+      {/* Direct-payment deal disputes require manual review */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-[16px] font-bold text-paper">Deal Disputes</h2>
-            <p className="text-[12px] text-paper/35">Escrow transactions flagged for review</p>
+            <p className="text-[12px] text-paper/35">Direct-payment transactions requiring review</p>
           </div>
           <span className={`text-[11px] font-bold px-3 py-1.5 rounded-xl border ${
             dealDisputes.length > 0
@@ -148,51 +126,18 @@ export default function DisputeQueue() {
                   <Link to={`/deals/${d.id}`} className="text-[11px] text-paper/35 hover:text-paper/60 flex items-center gap-1">
                     View Deal <ArrowRight className="w-3 h-3" />
                   </Link>
-                  {resolvingDealId !== d.id && (
-                    <button
-                      onClick={() => setResolvingDealId(d.id)}
-                      className="text-[11px] font-bold px-3 py-1.5 rounded-xl bg-gold/10 text-gold border border-gold/20 hover:bg-gold/20 transition-colors"
-                    >
-                      Resolve
-                    </button>
-                  )}
+                  <span className="text-[11px] font-semibold text-gold/80">
+                    Manual review required
+                  </span>
                 </div>
 
-                {resolvingDealId === d.id && (
-                  <div className="mt-4 pt-4 border-t border-white/6 space-y-3">
-                    <textarea
-                      value={dealResolutionNote}
-                      onChange={(e) => setDealResolutionNote(e.target.value)}
-                      placeholder="Resolution note (required, visible to both parties)..."
-                      className="w-full h-20 px-4 py-3 bg-white/5 border border-white/8 rounded-xl text-[12px] text-paper placeholder-paper/25 outline-none focus:border-gold/50 transition-colors resize-none"
-                    />
-                    <div className="flex gap-2.5">
-                      <button
-                        onClick={() => handleResolveDeal(d.id, 'release')}
-                        disabled={!!dealResolving || !dealResolutionNote.trim()}
-                        className="flex-1 bg-gold text-ink py-3 rounded-xl font-bold text-[12px] hover:bg-gold-dark transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
-                      >
-                        {dealResolving?.id === d.id && dealResolving?.outcome === 'release' ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-                        Release Funds
-                      </button>
-                      <button
-                        onClick={() => handleResolveDeal(d.id, 'refund')}
-                        disabled={!!dealResolving || !dealResolutionNote.trim()}
-                        className="flex-1 bg-danger/15 text-danger border border-danger/20 py-3 rounded-xl font-bold text-[12px] hover:bg-danger/25 transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
-                      >
-                        {dealResolving?.id === d.id && dealResolving?.outcome === 'refund' ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
-                        Refund Tenant
-                      </button>
-                    </div>
-                    <button
-                      onClick={() => { setResolvingDealId(null); setDealResolutionNote(''); }}
-                      className="text-[11px] text-paper/25 hover:text-paper/45 w-full text-center"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </div>
+                <p className="mt-3 text-[11px] leading-relaxed text-paper/35">
+                  Handova does not hold property payments. Review the transaction
+                  records and coordinate any payment-provider or recipient-side
+                  resolution manually. Do not mark a refund or payout as completed
+                  from this screen.
+                </p>
+             </div>
             ))}
           </div>
         )}

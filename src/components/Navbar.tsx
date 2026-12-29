@@ -92,6 +92,24 @@ export default function Navbar() {
                     Admin
                   </Link>
                 )}
+                {profile?.is_lawyer && (
+                  <Link
+                    to="/lawyer/requests"
+                    className={`text-[13px] font-semibold transition-colors ${
+                      location.pathname.startsWith('/lawyer/requests') ? 'text-gold' : 'text-paper/65 hover:text-paper'
+                    }`}
+                  >
+                    Legal Requests
+                  </Link>
+                )}
+                <Link
+                  to="/legal/requests"
+                  className={`text-[13px] font-semibold transition-colors ${
+                    location.pathname.startsWith('/legal/requests') ? 'text-gold' : 'text-paper/65 hover:text-paper'
+                  }`}
+                >
+                  My Legal Matters
+                </Link>
                 <Link
                   to={getDashboardPath()}
                   className="text-[13px] font-semibold text-paper/65 hover:text-paper transition-colors flex items-center gap-1.5"
@@ -209,6 +227,22 @@ export default function Navbar() {
                         <Shield className="w-[18px] h-[18px]" /> Admin Panel
                       </Link>
                     )}
+                    {profile.is_lawyer && (
+                      <Link
+                        to="/lawyer/requests"
+                        onClick={() => setIsOpen(false)}
+                        className="flex items-center gap-3 py-2.5 px-2.5 rounded-xl text-[14px] font-semibold text-paper hover:bg-white/5 transition-colors"
+                      >
+                        <Scale className="w-[18px] h-[18px] text-gold" /> Legal Requests
+                      </Link>
+                    )}
+                    <Link
+                      to="/legal/requests"
+                      onClick={() => setIsOpen(false)}
+                      className="flex items-center gap-3 py-2.5 px-2.5 rounded-xl text-[14px] font-semibold text-paper hover:bg-white/5 transition-colors"
+                    >
+                      <Scale className="w-[18px] h-[18px] text-gold" /> My Legal Matters
+                    </Link>
                     <Link
                       to={getDashboardPath()}
                       onClick={() => setIsOpen(false)}

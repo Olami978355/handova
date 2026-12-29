@@ -494,7 +494,7 @@ export default function Landing() {
             >
               <div className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse" />
               <span className="text-[12px] font-semibold text-gold">
-                Nigeria's first escrow-protected real estate platform
+                A smarter real estate marketplace for Nigeria
               </span>
             </motion.div>
 
@@ -516,7 +516,7 @@ export default function Landing() {
               transition={{ duration: 0.5, delay: 0.2 }}
               className="text-[16px] lg:text-[18px] text-paper/55 leading-relaxed mb-10 max-w-xl"
             >
-              Identity-reviewed landlords. Escrow protection. Clear inspection terms.
+              Identity-reviewed landlords and agents. Clear inspection terms. Documented agreements.
               No more "Omonile" stress.
             </motion.p>
 
@@ -591,7 +591,7 @@ export default function Landing() {
               {/* Trust badges */}
               <div className="flex flex-wrap items-center gap-4 mt-5">
                 {[
-                  { icon: Shield, text: 'Escrow Protected' },
+                  { icon: Shield, text: 'Paystack Payments' },
                   { icon: CheckCircle, text: 'Identity Reviewed' },
                   { icon: Lock, text: 'Fair Inspections' },
                 ].map(({ icon: Icon, text }) => (
@@ -616,7 +616,7 @@ export default function Landing() {
       {/* ─────────────────────────────────────────────────────── */}
       <section className="bg-ink border-y border-white/5">
         <div className="max-w-7xl mx-auto px-5 lg:px-8 py-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-8">
             <StatItem
               value={liveStats.properties > 0 ? `${liveStats.properties}+` : '—'}
               label="Active listings"
@@ -626,7 +626,7 @@ export default function Landing() {
               label="Platform members"
             />
             <StatItem value="36" label="States covered" />
-            <StatItem value="100%" label="Secure payments" />
+
           </div>
         </div>
       </section>
@@ -645,7 +645,7 @@ export default function Landing() {
                 Renting made safe and simple
               </h2>
               <p className="text-[14px] text-paper/45 mt-3 max-w-lg mx-auto">
-                From search to move-in — every step is verified, protected, and transparent.
+                From search to move-in — clear terms, documented agreements, and transparent payment steps.
               </p>
             </div>
           </FadeUp>
@@ -668,8 +668,8 @@ export default function Landing() {
             />
             <HowStep
               num="04" icon={Shield} delay={0.3}
-              title="Move In Safely"
-              desc="Your rent is held in escrow and only released after you confirm move-in. No more pay-and-pray."
+              title="Complete Your Move-In"
+              desc="Once payment is processed, coordinate key handover and move-in arrangements directly with the landlord or agent."
             />
           </div>
         </div>
@@ -791,8 +791,8 @@ export default function Landing() {
               desc="Landlords and agents submit their NIN document and one supporting government-issued ID for Handova review before listing."
             />
             <FeatureCard delay={0.05} icon={Lock}
-              title="Escrow Payment Protection"
-              desc="Your rent is held securely and only released after you confirm everything is right."
+              title="Paystack-Powered Direct Payments"
+              desc="Property payments are processed through Paystack, with eligible recipient settlement and Handova fees handled through the payment flow."
             />
             <FeatureCard delay={0.1} icon={CheckCircle}
               title="Clear Inspection Terms"
@@ -836,8 +836,8 @@ export default function Landing() {
                   <ul className="space-y-3 mb-8">
                     {[
                       'Serious tenants only — backed by inspection fees',
-                      'Automatic commission calculation for agents',
-                      'Escrow ensures you always get paid',
+                      'Clear, agreed commission terms for agents',
+                      'Paystack split settlement routes eligible payments to your connected account',
                       'Identity review helps build confidence with prospective tenants',
                       'Manage all your listings in one dashboard',
                     ].map(item => (
@@ -867,8 +867,8 @@ export default function Landing() {
                 <div className="grid grid-cols-2 gap-4">
                   {[
                     { value: '₦0', label: 'Listing fee', sub: 'Always free to list' },
-                    { value: '10%', label: 'Agent standard', sub: 'Auto-calculated' },
-                    { value: '2%', label: 'Platform fee', sub: 'On escrow only' },
+                    { value: '10%', label: 'Agent guideline', sub: 'Privately agreed' },
+                    { value: '0–2%', label: 'Platform fee', sub: 'Company: 0% · Independent: 2%' },
                     { value: '24h', label: 'Verification', sub: 'Fast approval' },
                   ].map(({ value, label, sub }) => (
                     <div key={label} className="bg-[#111a14] border border-white/5 rounded-2xl p-5 text-center aspect-square flex flex-col items-center justify-center">

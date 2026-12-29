@@ -87,19 +87,6 @@ serve(async (req) => {
 
     const recipientCode = recipientData.data.recipient_code;
 
-    const { error: updateError } = await adminSupabase
-      .from('profiles')
-      .update({
-        bank_account_name: recipientName,
-        bank_account_number: accountNumber,
-        bank_code: bankCode,
-        paystack_recipient_code: recipientCode,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', user.id);
-
-    if (updateError) throw updateError;
-
     // Company accounts: record what was checked. The payout gate only pays a recipient code
     // that matches this record, so any later change fails closed until re-verified.
     let verification: 'verified' | 'pending_review' | null = null;
@@ -123,6 +110,21 @@ serve(async (req) => {
         }, { onConflict: 'company_id' });
       if (checkError) throw checkError;
     }
+
+    // Update the shared profile only after the company verification record
+    // succeeds. If this update fails, the recipient-code mismatch blocks payout.
+    const { error: updateError } = await adminSupabase
+      .from('profiles')
+      .update({
+        bank_account_name: recipientName,
+        bank_account_number: accountNumber,
+        bank_code: bankCode,
+        paystack_recipient_code: recipientCode,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', user.id);
+
+    if (updateError) throw updateError;
 
     // Security alert: notify the account owner immediately whenever payout bank details
     // change, so an unauthorized change is noticed right away.

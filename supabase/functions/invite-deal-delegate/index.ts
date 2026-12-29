@@ -6,9 +6,9 @@ serve(async (req) => {
   try {
     const supabase = createSupabaseClient(req);
     const adminSupabase = createAdminClient();
-    const { dealId, delegateUsername, canSign, canPay, canConfirmMovein } = await req.json();
+    const { dealId, delegateUsername, canSign, canPay } = await req.json();
     if (!dealId || !delegateUsername) throw new Error('dealId and delegateUsername are required.');
-    if (!canSign && !canPay && !canConfirmMovein) throw new Error('At least one permission must be granted.');
+    if (!canSign && !canPay) throw new Error('At least one permission must be granted.');
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) throw new Error('Unauthorized');
     const { data: deal, error: dealError } = await adminSupabase
@@ -20,11 +20,9 @@ serve(async (req) => {
     // Only a real party on the deal can delegate — tenant, landlord, or agent
     const isPrincipal = user.id === deal.tenant_id || user.id === deal.landlord_id || user.id === deal.agent_id;
     if (!isPrincipal) throw new Error('Only a party on this deal can invite a delegate.');
-    // Only the tenant can delegate payment or move-in confirmation. Those actions
-    // only ever belong to the tenant in the first place, a landlord/agent delegating
-    // them would be granting a permission they never held themselves.
-    if ((canPay || canConfirmMovein) && user.id !== deal.tenant_id) {
-      throw new Error('Only the tenant can delegate payment or move-in confirmation.');
+    // Payment delegation is restricted to the tenant, who owns that permission.
+    if (canPay && user.id !== deal.tenant_id) {
+      throw new Error('Only the tenant can delegate payment.');
     }
     const { data: delegateProfile, error: delegateError } = await adminSupabase
       .from('public_profiles')
@@ -80,7 +78,7 @@ serve(async (req) => {
       const reactivatePayload: Record<string, unknown> = {
         can_sign: !!canSign,
         can_pay: !!canPay,
-        can_confirm_movein: !!canConfirmMovein,
+        can_confirm_movein: false,
         status: isSystemAccount ? 'accepted' : 'pending',
         responded_at: isSystemAccount ? new Date().toISOString() : null,
       };
@@ -99,7 +97,7 @@ serve(async (req) => {
         delegate_id: delegateProfile.id,
         can_sign: !!canSign,
         can_pay: !!canPay,
-        can_confirm_movein: !!canConfirmMovein,
+        can_confirm_movein: false,
       };
       if (isSystemAccount) {
         insertPayload.status = 'accepted';
@@ -121,7 +119,6 @@ serve(async (req) => {
       delegate_id: delegateProfile.id,
       can_sign: !!canSign,
       can_pay: !!canPay,
-      can_confirm_movein: !!canConfirmMovein,
     });
     if (!isSystemAccount) {
       await adminSupabase.from('notifications').insert({
@@ -137,7 +134,7 @@ serve(async (req) => {
       status: 200,
     });
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });

@@ -20,14 +20,15 @@ import VerificationReview from './VerificationReview';
 import LawyerVerificationReview from './LawyerVerificationReview';
 import PropertyModeration from './PropertyModeration';
 import DisputeQueue from './DisputeQueue';
-import EscrowQueue from './EscrowQueue';
+import PaymentReconciliation from './PaymentReconciliation';
+import LegalDisputes from './LegalDisputes';
 import AdminLogs from './AdminLogs';
 import PropertyReports from './PropertyReports';
 import UserReports from './UserReports';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import { HandovaLogo } from '../../components/brand/HandovaMark';
 
-type AdminTab = 'overview' | 'users' | 'verifications' | 'lawyer-verifications' | 'properties' | 'disputes' | 'fund-releases' | 'logs' | 'card-requests' | 'reports' | 'user-reports' | 'analytics';
+type AdminTab = 'overview' | 'users' | 'verifications' | 'lawyer-verifications' | 'properties' | 'disputes' | 'payment-reconciliation' | 'legal-disputes' | 'logs' | 'card-requests' | 'reports' | 'user-reports' | 'analytics';
 
 const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 
@@ -72,7 +73,8 @@ export default function AdminDashboard() {
     { id: 'lawyer-verifications', label: 'Lawyers', icon: Scale, roles: ['admin', 'moderator'] },
     { id: 'properties', label: 'Properties', icon: Building2, roles: ['admin', 'moderator'] },
     { id: 'disputes', label: 'Disputes', icon: AlertCircle, roles: ['admin', 'moderator'] },
-    { id: 'fund-releases', label: 'Fund Releases', icon: DollarSign, roles: ['admin', 'moderator'] },
+    { id: 'payment-reconciliation', label: 'Payment Reconciliation', icon: DollarSign, roles: ['admin'] },
+    { id: 'legal-disputes', label: 'Legal Disputes', icon: Scale, roles: ['admin', 'moderator'] },
     ...(ID_CARD_FEATURE_ENABLED ? [{ id: 'card-requests', label: 'ID Cards', icon: CreditCard, roles: ['admin', 'moderator'] }] : []),
     { id: 'reports', label: 'Reports', icon: AlertCircle, roles: ['admin', 'moderator'] },
     { id: 'user-reports', label: 'User Reports', icon: Flag, roles: ['admin', 'moderator'] },
@@ -191,7 +193,8 @@ export default function AdminDashboard() {
               {activeTab === 'lawyer-verifications' && <LawyerVerificationReview />}
               {activeTab === 'properties' && <PropertyModeration />}
               {activeTab === 'disputes' && <DisputeQueue />}
-              {activeTab === 'fund-releases' && <EscrowQueue />}
+              {activeTab === 'payment-reconciliation' && profile?.role === 'admin' && <PaymentReconciliation />}
+              {activeTab === 'legal-disputes' && <LegalDisputes />}
               {activeTab === 'logs' && <AdminLogs />}
               {activeTab === 'card-requests' && <CardRequestQueue />}
               {activeTab === 'reports' && <PropertyReports />}
@@ -256,7 +259,7 @@ function OverviewStats({ setActiveTab }: { setActiveTab: (tab: AdminTab) => void
       const activities = [
         ...(recentUsers || []).map(u => ({ type: 'user_registered', message: `${u.full_name || 'New user'} registered`, time: u.created_at, icon: User, tab: 'users' })),
         ...(recentProperties || []).map(p => ({ type: 'property_listed', message: `New listing: ${p.title}`, time: p.created_at, icon: Home, tab: 'properties' })),
-        ...(recentDeals || []).map(d => ({ type: 'deal_created', message: `New escrow deal: ${formatNaira(d.amount || 0)}`, time: d.created_at, icon: DollarSign, tab: 'fund-releases' })),
+        ...(recentDeals || []).map(d => ({ type: 'deal_created', message: `New deal: ${formatNaira(d.amount || 0)}`, time: d.created_at, icon: DollarSign, tab: 'overview' })),
         ...(recentVerifications || []).map(() => ({ type: 'verification_submitted', message: 'New verification request', time: new Date().toISOString(), icon: Shield, tab: 'verifications' })),
       ].sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()).slice(0, 8);
 
@@ -307,7 +310,7 @@ function OverviewStats({ setActiveTab }: { setActiveTab: (tab: AdminTab) => void
     { id: 'users', label: 'Total Users', value: stats?.totalUsers.toLocaleString() || '0', icon: Users, color: '#D4AF37', trend: '+12%' },
     { id: 'verifications', label: 'Pending Verifications', value: stats?.pendingVerifications.toLocaleString() || '0', icon: ShieldCheck, color: '#D4AF37', urgent: (stats?.pendingVerifications || 0) > 0 },
     { id: 'properties', label: 'Active Properties', value: stats?.activeProperties.toLocaleString() || '0', icon: Building2, color: '#D4AF37', trend: '+8%' },
-    { id: 'fund-releases', label: 'Platform Revenue', value: formatNaira(stats?.totalRevenue || 0), icon: DollarSign, color: '#D4AF37', trend: '+24%' },
+    { id: null, label: 'Platform Revenue', value: formatNaira(stats?.totalRevenue || 0), icon: DollarSign, color: '#D4AF37', trend: '+24%' },
   ];
 
   return (
@@ -328,7 +331,8 @@ function OverviewStats({ setActiveTab }: { setActiveTab: (tab: AdminTab) => void
         {statCards.map((stat) => (
           <button
             key={stat.id}
-            onClick={() => setActiveTab(stat.id as AdminTab)}
+            onClick={() => { if (stat.id) setActiveTab(stat.id as AdminTab); }}
+            disabled={!stat.id}
             className="bg-slate/20 border border-white/6 rounded-2xl p-5 text-left hover:border-white/15 hover:-translate-y-0.5 transition-all group relative overflow-hidden"
           >
             {stat.urgent && (
@@ -411,7 +415,7 @@ function OverviewStats({ setActiveTab }: { setActiveTab: (tab: AdminTab) => void
           <div className="space-y-4">
             {[
               { label: 'Verification Response Time', value: '4.2h', pct: 85, color: '#D4AF37' },
-              { label: 'Escrow Success Rate', value: '99.8%', pct: 99, color: '#D4AF37' },
+
               { label: 'Server Uptime', value: '99.99%', pct: 100, color: '#D4AF37' },
             ].map((item) => (
               <div key={item.label} className="p-4 bg-white/4 border border-white/5 rounded-xl">

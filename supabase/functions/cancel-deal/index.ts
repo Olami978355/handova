@@ -45,6 +45,14 @@ serve(async (req) => {
     }
 
     // Retry a failed refund on an already-cancelled deal.
+    if (
+      deal.status === 'cancelled' &&
+      deal.refund_status === 'failed' &&
+      Number(deal.fee_model_version) === 2
+    ) {
+      throw new Error('Automatic refunds for split-payment deals are disabled pending recipient recovery verification.');
+    }
+
     if (deal.status === 'cancelled' && deal.refund_status === 'failed') {
       const { data: claim, error: claimError } = await adminSupabase.rpc('claim_deal_refund_retry', { p_deal_id: dealId });
       if (claimError) throw claimError;
@@ -63,6 +71,9 @@ serve(async (req) => {
     }
 
     const isPrePayment = !deal.paystack_reference;
+    if (!isPrePayment && Number(deal.fee_model_version) === 2) {
+      throw new Error('This paid split-payment deal cannot be cancelled automatically until the recipient recovery process is verified.');
+    }
     const cause: CancellationCause = (requestedCause ?? 'handova') as CancellationCause;
     if (!isPrePayment && !REFUNDABLE_CAUSES.includes(cause)) {
       throw new Error('Choose a valid cancellation cause. Refund terms for mutual or other cancellations are not defined yet.');
@@ -127,7 +138,7 @@ serve(async (req) => {
     });
   } catch (error) {
     console.error('Cancel deal error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });

@@ -46,28 +46,47 @@ serve(async (req) => {
       });
     }
 
-    const { data: offererProfile } = await adminSupabase
+    const { data: feeFlag, error: feeFlagError } = await adminSupabase
+      .from('feature_flags')
+      .select('enabled')
+      .eq('key', 'fee_model_v2')
+      .maybeSingle();
+
+    if (feeFlagError) {
+      throw new Error('Unable to verify the transaction fee configuration.');
+    }
+    if (!feeFlag?.enabled) {
+      throw new Error('Deal creation is temporarily unavailable while the transaction fee model is disabled.');
+    }
+
+    const { data: offererProfile, error: offererProfileError } = await adminSupabase
       .from('profiles')
       .select('id, role')
       .eq('id', offer.offered_by)
       .single();
 
-    const { data: propertyData } = await adminSupabase
+    if (offererProfileError || !offererProfile) {
+      console.error('Offerer profile lookup failed:', offererProfileError);
+      throw new Error('Unable to verify the offer creator.');
+    }
+
+    const { data: propertyData, error: propertyError } = await adminSupabase
       .from('properties')
-      .select('owner_id')
+      .select('owner_id, company_id')
       .eq('id', offer.property_id)
       .single();
 
-    // Agent commission (10%) always applies whenever an agent made this
-    // offer, regardless of whether landlord_id happens to equal agent_id —
-    // that just means the real landlord isn't a RentEasy account. The
-    // agent still earns their commission and receives the landlord's
-    // share too, forwarding it to the real landlord themselves outside
-    // the platform. RentEasy always pays the agent one combined transfer.
+    if (propertyError || !propertyData || !propertyData.owner_id) {
+      console.error('Property lookup failed for offer:', offerId, propertyError);
+      throw new Error('Unable to verify property ownership and listing type.');
+    }
+
     const isAgent = offererProfile?.role === 'agent';
-    const platformFee = Math.round(offer.agreed_price * 0.02);
-    const agentFee = isAgent ? Math.round(offer.agreed_price * 0.10) : 0;
-    const landlordPayout = offer.agreed_price - platformFee - agentFee;
+    const platformFee = propertyData?.company_id
+      ? 0
+      : Math.round(offer.agreed_price * 0.02);
+    const agentFee = 0;
+    const landlordPayout = offer.agreed_price;
 
     const dealPayload: Record<string, unknown> = {
       property_id: offer.property_id,
@@ -76,7 +95,8 @@ serve(async (req) => {
       amount: offer.agreed_price,
       platform_fee: platformFee,
       agent_fee: agentFee,
-      agent_commission_rate: isAgent ? 10 : 0,
+      agent_commission_rate: 0,
+      agency_fee: 0,
       landlord_payout: landlordPayout,
       status: 'agreement_draft',
       move_in_date: offer.move_in_date || null,
@@ -92,7 +112,21 @@ serve(async (req) => {
       .insert(dealPayload)
       .select()
       .single();
-    if (dealError) throw new Error('Deal creation failed: ' + dealError.message);
+    if (dealError) {
+      const constraintErrorText = [
+        dealError.message,
+        dealError.details,
+        dealError.hint,
+      ].filter(Boolean).join(' ');
+
+      if (
+        dealError.code === '23505' &&
+        constraintErrorText.includes('deals_one_active_per_property')
+      ) {
+        throw new Error('This property already has an active deal. No new deal was created.');
+      }
+      throw new Error('Deal creation failed: ' + dealError.message);
+    }
 
     const { error: acceptError } = await adminSupabase
       .from('custom_deal_offers')
@@ -110,8 +144,9 @@ serve(async (req) => {
       status: 200,
     });
   } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
     console.error('Respond to deal offer error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: errorMessage }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });

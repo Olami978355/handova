@@ -58,9 +58,14 @@ const STATUS_INFO: Record<
     description: 'You expressed interest. Check your dashboard for the next step.',
     color: 'text-amber-700',
   },
+  deal_created: {
+    label: 'Deal in progress',
+    description: 'A deal has been created for this property. Continue from your dashboard.',
+    color: 'text-green-700',
+  },
   escrow_started: {
     label: 'Deal in progress',
-    description: 'A deal has been started for this property. Continue from your dashboard.',
+    description: 'A deal has been created for this property. Continue from your dashboard.',
     color: 'text-green-700',
   },
   tenant_declined: {
@@ -212,7 +217,7 @@ export const InspectionFeeDisplay: React.FC<InspectionFeeDisplayProps> = ({
       color: 'text-gray-600',
     };
 
-    const canGoToDeal = existingBooking.status === 'escrow_started';
+    const canGoToDeal = ['deal_created', 'escrow_started'].includes(existingBooking.status);
 
     return (
       <div className="bg-white border border-gray-200">

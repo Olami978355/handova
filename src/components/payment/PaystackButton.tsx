@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import PaystackPop from '@paystack/inline-js';
 import { CreditCard, Loader2, AlertCircle } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 
 interface PaystackButtonProps {
   amount: number;
@@ -28,14 +28,13 @@ export const PaystackButton: React.FC<PaystackButtonProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
 
-  const handlePayment = () => {
+  const handlePayment = async () => {
     if (disabled || isProcessing) return;
 
-    const publicKey = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
+    const dealId = metadata?.deal_id;
 
-    if (!publicKey) {
-      setConfigError('Payment is temporarily unavailable. Please contact support.');
-      console.error('VITE_PAYSTACK_PUBLIC_KEY is not set.');
+    if (!dealId || typeof dealId !== 'string') {
+      setConfigError('Unable to identify this deal. Please refresh and try again.');
       return;
     }
 
@@ -43,42 +42,30 @@ export const PaystackButton: React.FC<PaystackButtonProps> = ({
     setIsProcessing(true);
 
     try {
-      const paystack = new PaystackPop();
+      const { data, error } = await supabase.functions.invoke(
+        'initialize-deal-payment',
+        { body: { deal_id: dealId } }
+      );
 
-      paystack.newTransaction({
-        key: publicKey,
-        email,
-        amount: Math.round(amount * 100),
-        reference,
-        metadata: {
-          custom_fields: [],
-          ...(metadata || {}),
-        },
-        onSuccess: async (response) => {
-          try {
-            await onSuccess(response.reference);
-          } catch (err) {
-            console.error('Payment success callback error:', err);
-          } finally {
-            setIsProcessing(false);
-          }
-        },
-        onCancel: () => {
-          setIsProcessing(false);
-          onClose();
-        },
-        onError: (error) => {
-          console.error('Paystack transaction error:', error);
-          setConfigError(
-            error?.message || 'Unable to start payment. Please try again.'
-          );
-          setIsProcessing(false);
-        },
-      });
-    } catch (err) {
-      console.error('Paystack initialization error:', err);
-      setConfigError('Unable to start payment. Please try again.');
+      if (error) throw error;
+
+      if (!data?.access_code || !data?.reference) {
+        throw new Error('Payment initialization returned an invalid response.');
+      }
+
+      if (!data.authorization_url) {
+        throw new Error('Paystack did not return a checkout URL.');
+      }
+
+      // Payment confirmation remains webhook-authoritative.
+      window.location.assign(data.authorization_url);
+    } catch (err: any) {
+      console.error('Deal payment initialization failed:', err);
+      setConfigError(
+        err?.message || 'Unable to initialize payment. Please try again.'
+      );
       setIsProcessing(false);
+      onClose();
     }
   };
 

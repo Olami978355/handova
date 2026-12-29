@@ -179,6 +179,7 @@ export type InspectionBookingStatus =
   | 'inspection_done'
   | 'tenant_interested'
   | 'tenant_declined'
+  | 'deal_created'
   | 'escrow_started'
   | 'refunded'
   | 'dispute_raised'
@@ -304,7 +305,6 @@ export interface AcceptedDelegate {
   delegate_id: string;
   can_sign: boolean;
   can_pay: boolean;
-  can_confirm_movein: boolean;
   delegate: DelegateProfileSummary | null;
 }
 
@@ -354,12 +354,19 @@ export interface AgentAssignment {
 // ─── Messaging ───────────────────────────────────────────────────
 export interface Conversation {
   id: string;
-  property_id: string;
+  property_id: string | null;
+  legal_request_id?: string | null;
   participant_ids: string[];
   last_message?: string;
   last_message_at?: string;
   created_at: string;
   properties?: Property;
+  legal_service_requests?: {
+    id: string;
+    title: string;
+    service_type: string;
+    status: string;
+  } | null;
   participants?: Profile[];
   unread_count?: number;
 }

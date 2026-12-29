@@ -322,7 +322,7 @@ export default function OnboardingWizard() {
                   <RoleCard
                     icon={<Briefcase className="w-6 h-6" />}
                     title="I'm a Real Estate Agent"
-                    description="List properties for owners and earn your 10% commission automatically"
+                    description="List properties for owners and agree your commission directly with them"
                     onClick={() => handleRoleSelect('agent')}
                     active={formData.role === 'agent'}
                   />
@@ -588,7 +588,7 @@ export default function OnboardingWizard() {
                       </div>
                       <div className="space-y-3 mb-5">
                         <FeatureBullet text="List properties on behalf of landlords" />
-                        <FeatureBullet text="Your 10% commission is calculated automatically" />
+                        <FeatureBullet text="Agree and settle commissions directly with property owners or companies" />
                         <FeatureBullet text="Get your RE Agent ID after verification" />
                         <FeatureBullet text="Build your public portfolio page" />
                         <FeatureBullet text="Optional LASRERA credential display for Lagos agents" />

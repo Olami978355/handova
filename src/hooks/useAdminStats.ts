@@ -48,15 +48,15 @@ export function useAdminStats() {
 
       // Revenue = platform fee + any agreement-generation fees retained
       const totalRevenue = revenueData?.reduce(
-        (sum, deal) => sum + (deal.platform_fee || (deal.amount || 0) * 0.02) + (Number(deal.agreement_fee) || 0),
+        (sum, deal) => sum + Number(deal.platform_fee ?? 0) + Number(deal.agreement_fee ?? 0),
         0
       ) || 0;
 
-      // Active Deals (Not funds_released, not disputed)
+      // Active Deals (all statuses except terminal outcomes)
       const { count: dealsCount, error: dealsError } = await supabase
         .from('deals')
         .select('*', { count: 'exact', head: true })
-        .not('status', 'in', '("funds_released","disputed")');
+        .not('status', 'in', '("funds_released","cancelled","refunded")');
       if (dealsError) throw dealsError;
 
       setStats({

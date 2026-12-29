@@ -48,23 +48,23 @@ const faqs = [
     ]
   },
   {
-    category: 'Escrow & Payments',
+    category: 'Payments',
     questions: [
       {
-        q: 'How does the escrow system work?',
-        a: 'After you and a landlord/agent agree on a deal: you pay the full rent amount into our escrow via Paystack, the landlord uploads a tenancy agreement, you sign the agreement, you move in and confirm it on the app, then we release the funds to the landlord. Your money is never touched until you confirm you are happy with the property.'
+        q: 'How are property payments processed?',
+        a: 'Property payments are processed through Paystack. Where applicable, Paystack split settlement routes the recipient payout and Handova fee according to the transaction terms. Handova does not hold property payments pending move-in confirmation.'
       },
       {
         q: 'What payment methods are accepted?',
-        a: 'We accept all major debit cards (Visa, Mastercard, Verve) through Paystack. Bank transfers are also available. We do not accept cash payments as this defeats the purpose of our escrow protection.'
+        a: 'We accept all major debit cards (Visa, Mastercard, Verve) through Paystack. Bank transfers are also available. Cash payments are not processed or protected by Handova.'
       },
       {
-        q: 'How long does it take for the landlord to receive funds after I confirm move-in?',
-        a: 'Funds are disbursed to the landlord or agent within 24 hours of your move-in confirmation. Depending on their bank, it may take an additional 1-3 business days to reflect in their account.'
+        q: 'When will the recipient receive a property payment?',
+        a: 'Recipient settlement is processed through Paystack split settlement. The time for funds to reflect depends on Paystack processing and the receiving financial institution.'
       },
       {
-        q: 'What happens if I pay but the landlord refuses to hand over the keys?',
-        a: 'This is exactly what our escrow protects against. Since the landlord has not given you access and you cannot confirm move-in, the funds remain in escrow. You can raise a dispute through the app and our moderation team will investigate and refund your money if your claim is valid.'
+        q: 'What if I pay but the landlord refuses to hand over the keys?',
+        a: 'Contact the other party and report the issue to Handova through the in-app dispute process. Because property payments are processed through Paystack split settlement, a refund is not automatic and may depend on the payment status and recipient settlement.'
       },
     ]
   },
@@ -81,11 +81,11 @@ const faqs = [
       },
       {
         q: 'How does agent commission work on Handova?',
-        a: 'When an agent closes a deal through Handova, their commission (typically 10%) is automatically calculated and deducted from the total amount. The commission is paid to the agent directly from the escrow disbursement — no need to chase the landlord for payment.'
+        a: 'A 10% commission is sometimes used as an industry guideline, but it is not a Handova charge or entitlement. The agent and property owner agree the commission privately and settle it between themselves. Handova does not calculate, collect, deduct, or pay agent commission.'
       },
       {
         q: 'Can a landlord list without using an agent?',
-        a: 'Absolutely. Landlords can list directly and manage their own transactions. If no agent is involved, the full amount minus the 2% platform fee goes directly to the landlord upon deal completion.'
+        a: 'Absolutely. Landlords can list directly and manage their own transactions. Independent listings carry a 2% Handova transaction fee paid by the customer. Listings created under a company account have a 0% Handova transaction fee. Any agent commission is agreed and settled separately by the relevant parties.'
       },
     ]
   },

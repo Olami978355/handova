@@ -14,7 +14,7 @@ import { DealDelegatePreview } from '../components/deal/DealDelegatePreview';
 import { formatNaira } from '../utils/format';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PaystackButton } from '../components/payment/PaystackButton';
-import { AgencyFeeCard } from '../components/deal/AgencyFeeCard';
+import { DealInstallmentSection } from '../components/deal/DealInstallmentSection';
 import { LawyerReviewModal } from '../components/deal/LawyerReviewModal';
 import { supabase, requireValidSession } from '../lib/supabase';
 import { parseFunctionError } from '../lib/parseFunctionError';
@@ -115,11 +115,12 @@ export default function DealDetail() {
   const {
     deal, logs, loading, error, delegatePreview,
     uploadAgreement, generateAgreement, approveDraftAgreement, requestAgreementChanges, getAgreementViewUrl,
-    signAgreement, confirmMoveIn, confirmHandover, releaseFunds, markDisputed, retryTransfer, markTransferPaidManually, cancelDeal, cancelDealAsTenant,
+    signAgreement, markDisputed, cancelDeal, cancelDealAsTenant,
     isTenant, isLandlord, isAgent, isAdmin, isModerator,
     refresh,
   } = useDeal(id || '');
 
+  const [fullPaymentAvailable, setFullPaymentAvailable] = useState(false);
   const [handovaProcessing, setHandovaProcessing] = useState(false);
   const [handovaError, setHandovaError] = useState<string | null>(null);
   const handovaDelegateRow = deal?.accepted_delegates?.find((d) => d.delegate?.is_system_account);
@@ -176,7 +177,6 @@ export default function DealDetail() {
   const [showReceiptPanel, setShowReceiptPanel] = useState(false);
   const [canPayAsDelegate, setCanPayAsDelegate] = useState(false);
   const [canSignAsDelegate, setCanSignAsDelegate] = useState(false);
-  const [canConfirmMoveInAsDelegate, setCanConfirmMoveInAsDelegate] = useState(false);
   const [delegateRepresentsTenant, setDelegateRepresentsTenant] = useState(false);
   const [showLawyerReviewModal, setShowLawyerReviewModal] = useState(false);
   const [lawyerBooking, setLawyerBooking] = useState<Record<string, unknown> | null>(null);
@@ -187,7 +187,7 @@ export default function DealDetail() {
     if (!deal || !user || isTenant) return;
     supabase
       .from('deal_delegates')
-      .select('can_sign, can_pay, can_confirm_movein, principal_id')
+      .select('can_sign, can_pay, principal_id')
       .eq('deal_id', deal.id)
       .eq('delegate_id', user.id)
       .eq('status', 'accepted')
@@ -196,7 +196,6 @@ export default function DealDetail() {
         if (!data) return;
         const representsTenant = data.principal_id === deal.tenant_id;
         setCanPayAsDelegate(!!(data.can_pay && representsTenant));
-        setCanConfirmMoveInAsDelegate(!!(data.can_confirm_movein && representsTenant));
         setCanSignAsDelegate(!!data.can_sign);
         setDelegateRepresentsTenant(representsTenant);
       });
@@ -467,15 +466,6 @@ export default function DealDetail() {
             <div className="bg-slate/20 border border-white/6 rounded-2xl p-5">
               <h3 className="text-[14px] font-bold text-paper mb-5">Required Actions</h3>
 
-              {deal.fee_model_version === 2 && deal.status === 'agreement_draft' && isAgent && (
-                <AgencyFeeCard
-                  dealId={deal.id}
-                  amount={deal.amount}
-                  current={Number(deal.agency_fee || 0)}
-                  onSaved={refresh}
-                />
-              )}
-
               {/* STEP 1: Agent/Landlord uploads agreement draft */}
               {deal.status === 'agreement_draft' && !deal.agreement_url && (isLandlord || isAgent) && (
                 <div className="p-5 bg-gold/8 border border-gold/20 rounded-xl">
@@ -729,22 +719,32 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
                 </div>
               )}
 
-              {/* STEP 3: Tenant pays into escrow */}
-              {deal.status === 'pending_payment' && (isTenant || canPayAsDelegate) && (
+              {deal.status === 'pending_payment' && deal.fee_model_version === 2 && (
+                <DealInstallmentSection
+                  dealId={deal.id}
+                  totalAmount={Number(deal.total_payable)}
+                  userId={user?.id || ''}
+                  canParticipate={!!(isTenant || isLandlord)}
+                  dealStatus={deal.status}
+                  onFullPaymentAvailabilityChange={setFullPaymentAvailable}
+                />
+              )}
+
+              {/* STEP 3: Tenant completes direct Paystack split payment */}
+              {deal.status === 'pending_payment' && isTenant && (deal.fee_model_version !== 2 || fullPaymentAvailable) && (
                 <div className="p-5 sm:p-6 bg-gradient-to-br from-[#242015] to-[#171711] border border-gold/20 rounded-2xl shadow-lg shadow-black/10">
                   <div className="flex items-start gap-3 mb-4">
                     <div className="w-9 h-9 bg-gold/15 rounded-xl flex items-center justify-center flex-shrink-0">
                       <CreditCard className="w-4 h-4 text-gold" />
                     </div>
                     <div>
-                      <h4 className="text-[14px] font-bold text-paper mb-1">Initialize Escrow Payment</h4>
+                      <h4 className="text-[14px] font-bold text-paper mb-1">Complete Deal Payment</h4>
                       <p className="text-[12px] text-paper/45 leading-relaxed">
-                        You have approved the tenancy agreement. Now pay your rent securely into escrow. Funds are held safely until you confirm move-in.
+                        Your agreement is approved. Pay securely through Paystack. The payment is split between the listed recipient and Handova according to the transaction fee shown below. Handova does not hold the recipient's funds pending move-in.
                       </p>
                     </div>
                   </div>
 
-                  {/* Show agreement for final reference */}
                   {deal.agreement_url && (
                     <a
                       href={agreementViewUrl || deal.agreement_url}
@@ -761,8 +761,9 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
                     <div className="mb-4 rounded-xl border border-white/8 bg-white/4 divide-y divide-white/5">
                       {[
                         { label: isSaleDeal ? 'Price' : 'Rent', value: Number(deal.amount) },
-                        { label: 'Handova fee (2%)', value: Number(deal.platform_fee) },
-                        ...(Number(deal.agency_fee) > 0 ? [{ label: 'Agency fee', value: Number(deal.agency_fee) }] : []),
+                        ...(Number(deal.platform_fee) > 0
+                          ? [{ label: 'Handova platform fee', value: Number(deal.platform_fee) }]
+                          : []),
                         ...(Number(deal.agreement_fee) > 0 ? [{ label: 'Agreement fee', value: Number(deal.agreement_fee) }] : []),
                         ...(Number(deal.inspection_fee_credit) > 0
                           ? [{ label: 'Inspection fee credit', value: -Number(deal.inspection_fee_credit) }]
@@ -794,59 +795,19 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
                     </div>
                   )}
 
-                  {processing ? (
-                    <div className="flex items-center justify-center gap-3 py-4">
-                      <div className="w-5 h-5 border-2 border-gold border-t-transparent rounded-full animate-spin" />
-                      <p className="text-[13px] text-paper/50">Processing payment...</p>
-                    </div>
-                  ) : (
-                    <PaystackButton
-                      amount={deal.fee_model_version === 2 ? Number(deal.total_payable) : deal.amount - (deal.inspection_fee_credit || 0)}
-                      email={user?.email || ''}
-                      reference={`ESCROW_${deal.id}_${Date.now()}`}
-                      label={deal.fee_model_version === 2 ? `Pay ${formatNaira(Number(deal.total_payable))}` : 'Pay now'}
-                      className="w-full"
-                      disabled={!deal.agreement_url && !deal.agreement_skipped}
-                      metadata={{ deal_id: deal.id, type: 'escrow_payment' }}
-                      onSuccess={async (reference) => {
-                        setProcessing(true);
-                        try {
-                          let confirmed = false;
-                          for (let i = 0; i < 10; i++) {
-                            await new Promise(r => setTimeout(r, 2000));
-                            await refresh();
-                            const { data: updated } = await supabase
-                              .from('deals')
-                              .select('status')
-                              .eq('id', deal.id)
-                              .single();
-                            if (updated?.status === 'payment_received') {
-                              confirmed = true;
-                              break;
-                            }
-                          }
-                          if (!confirmed) {
-                            try {
-                              const { data: fnData, error: fnError } = await supabase.functions.invoke('confirm-escrow-payment', {
-                                body: { dealId: deal.id, reference },
-                              });
-                              if (fnError) throw new Error(fnError.message);
-                              if (fnData?.error) throw new Error(fnData.error);
-                              await refresh();
-                            } catch (fallbackErr) {
-                              showToast(
-                                'Payment received by Paystack (ref: ' + reference + '). Could not confirm automatically: ' + (fallbackErr instanceof Error ? fallbackErr.message : 'Unknown error') + ' Please contact support with this reference.',
-                                true,
-                                true
-                              );
-                            }
-                          }
-                        } finally {
-                          setProcessing(false);
-                        }
-                      }}
-                      onClose={() => {}}
-                    />
+                  <PaystackButton
+                    amount={deal.fee_model_version === 2 ? Number(deal.total_payable) : deal.amount - (deal.inspection_fee_credit || 0)}
+                    email={user?.email || ''}
+                    reference={deal.id}
+                    label={deal.fee_model_version === 2 ? `Pay ${formatNaira(Number(deal.total_payable))}` : 'Pay now'}
+                    className="w-full"
+                    disabled={(!deal.agreement_url && !deal.agreement_skipped) || !user?.email}
+                    metadata={{ deal_id: deal.id, type: 'deal_payment' }}
+                    onSuccess={() => {}}
+                    onClose={() => {}}
+                  />
+                  {!user?.email && (
+                    <p className="mt-2 text-[11px] text-danger">Add an email address to your account before making this payment.</p>
                   )}
                 </div>
               )}
@@ -855,53 +816,20 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
               {deal.status === 'pending_payment' && (isLandlord || isAgent) && (
                 <div className="p-5 bg-white/4 border border-white/8 rounded-xl text-center">
                   <Clock className="w-8 h-8 text-paper/20 mx-auto mb-3" />
-                  <h4 className="text-[14px] font-bold text-paper mb-2">Waiting for Escrow Payment</h4>
+                  <h4 className="text-[14px] font-bold text-paper mb-2">Waiting for Payment</h4>
                   <p className="text-[13px] text-paper/40">
-                    The tenant has approved the agreement and will now make their escrow payment.
+                    The tenant has approved the agreement and will now complete payment through Paystack.
                   </p>
                 </div>
               )}
 
               {/* STEP 4: Payment received — both parties sign */}
 
-              {/* STEP 4 (skipped agreement path): tenant confirms move-in directly */}
-              {deal.status === 'payment_received' && deal.agreement_skipped && (isTenant || canConfirmMoveInAsDelegate) && (
-                <div className="p-5 bg-gold/8 border border-gold/20 rounded-xl">
-                  <div className="flex items-start gap-3 mb-4">
-                    <div className="w-9 h-9 bg-gold/15 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <Key className="w-4 h-4 text-gold" />
-                    </div>
-                    <div>
-                      <h4 className="text-[14px] font-bold text-paper mb-1">{isSaleDeal ? 'Confirm Handover' : 'Confirm Move-in'}</h4>
-                      <p className="text-[12px] text-paper/45 leading-relaxed">
-                        {isSaleDeal
-                          ? 'No written contract was uploaded for this deal — you confirmed terms directly with the landlord/agent when you paid. Only confirm below after you have physically received the property and all relevant documents. This will release funds to the seller.'
-                          : 'No written tenancy agreement was uploaded for this deal — you confirmed terms directly with the landlord/agent when you paid. Confirming move-in marks this rental as completed and authorises Handova to release the agreed payment. Only confirm once you have inspected and accepted the property and received the keys and access. This records completion and does not affect your legal rights under your tenancy agreement or the law.'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleAction(isSaleDeal ? confirmHandover : confirmMoveIn)}
-                    disabled={processing}
-                    className="w-full bg-gold text-ink py-3.5 rounded-xl font-bold text-[14px] hover:bg-gold-dark transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
-                  >
-                    {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : (isSaleDeal ? 'Confirm Handover & Release Funds' : 'Confirm Move-in and Release Payment')}
-                  </button>
-                  <p className="text-[11px] text-paper/25 text-center mt-3">
-                    <AlertTriangle className="w-3 h-3 flex-shrink-0 inline mr-1.5 -mt-0.5" />
-                    {isSaleDeal ? 'Only confirm after you have received the property. This action cannot be undone.' : 'Only confirm after you have received the keys. This action cannot be undone.'}
-                  </p>
-                </div>
-              )}
-
-              {deal.status === 'payment_received' && deal.agreement_skipped && (isLandlord || isAgent) && (
+              {deal.status === 'payment_received' && deal.agreement_skipped && (isTenant || isLandlord || isAgent) && (
                 <div className="p-5 bg-white/4 border border-white/8 rounded-xl text-center">
-                  <div className="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center mx-auto mb-4">
-                    <Key className="w-6 h-6 text-paper/30" />
-                  </div>
-                  <h4 className="text-[14px] font-bold text-paper mb-2">Hand Over the Keys</h4>
+                  <h4 className="text-[14px] font-bold text-paper mb-2">Payment processed</h4>
                   <p className="text-[13px] text-paper/40 leading-relaxed">
-                    Payment received in escrow. No written agreement was required for this deal. Please give the tenant access to the property — funds will be released once they confirm move-in.
+                    Payment has been processed through Paystack. Please coordinate property access and handover directly with the other party.
                   </p>
                 </div>
               )}
@@ -914,7 +842,7 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
                     <div>
                       <h4 className="text-[14px] font-bold text-paper mb-1">Sign Tenancy Agreement</h4>
                       <p className="text-[12px] text-paper/45">
-                        Payment received and secured in escrow. Both parties must now formally sign the agreement.
+                        Payment has been processed through Paystack split settlement. Both parties must now formally sign the agreement.
                       </p>
                     </div>
                   </div>
@@ -958,128 +886,18 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
                 </div>
               )}
 
-              {/* STEP 5: Confirm move-in */}
-              {deal.status === 'payment_received' && !deal.agreement_skipped && (isTenant || canConfirmMoveInAsDelegate) && (
-                <div className="p-5 bg-gold/8 border border-gold/20 rounded-xl">
-                  <div className="flex items-start gap-3 mb-4">
-                    <div className="w-9 h-9 bg-gold/15 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <Key className="w-4 h-4 text-gold" />
-                    </div>
-                    <div>
-                      <h4 className="text-[14px] font-bold text-paper mb-1">{isSaleDeal ? 'Confirm Handover' : 'Confirm Move-in'}</h4>
-                      <p className="text-[12px] text-paper/45 leading-relaxed">
-                        {isSaleDeal
-                          ? 'Has the property been handed over successfully? Only confirm after you have physically received the property and all relevant documents. This will release funds to the seller.'
-                          : 'Have you moved in successfully? Confirming move-in marks this rental as completed and authorises Handova to release the agreed payment. Only confirm once you have inspected and accepted the property and received the keys and access. This records completion and does not affect your legal rights under your tenancy agreement or the law.'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleAction(isSaleDeal ? confirmHandover : confirmMoveIn)}
-                    disabled={processing}
-                    className="w-full bg-gold text-ink py-3.5 rounded-xl font-bold text-[14px] hover:bg-gold-dark transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
-                  >
-                    {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : (isSaleDeal ? 'Confirm Handover & Release Funds' : 'Confirm Move-in and Release Payment')}
-                  </button>
-                  <p className="text-[11px] text-paper/25 text-center mt-3">
-                    <AlertTriangle className="w-3 h-3 flex-shrink-0 inline mr-1.5 -mt-0.5" />
-                    {isSaleDeal ? 'Only confirm after you have received the property. This action cannot be undone.' : 'Only confirm after you have received the keys. This action cannot be undone.'}
-                  </p>
-                </div>
-              )}
-
-              {deal.status === 'payment_received' && !deal.agreement_skipped && (isLandlord || isAgent) && (
-                <div className="p-5 bg-white/4 border border-white/8 rounded-xl text-center">
-                  <div className="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center mx-auto mb-4">
-                    <Key className="w-6 h-6 text-paper/30" />
-                  </div>
-                  <h4 className="text-[14px] font-bold text-paper mb-2">Hand Over the Keys</h4>
-                  <p className="text-[13px] text-paper/40 leading-relaxed">
-                    Both parties have signed. Please give the tenant access to the property. Funds will be released once they confirm move-in.
-                  </p>
-                </div>
-              )}
-
-              {/* STEP 6: Admin release funds */}
-              {deal.status === 'move_in_confirmed' && (isAdmin || isModerator) && (
-                <div className="p-5 bg-gold/6 border border-gold/15 rounded-xl">
-                  <div className="flex items-start gap-3 mb-4">
-                    <div className="w-9 h-9 bg-gold/15 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <Shield className="w-4 h-4 text-gold" />
-                    </div>
-                    <div>
-                      <h4 className="text-[14px] font-bold text-paper mb-1">Admin: Release Funds</h4>
-                      <p className="text-[12px] text-paper/45 leading-relaxed">
-                        Move-in confirmed by tenant. Verify everything is in order and release funds to the owner.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleAction(releaseFunds)}
-                    disabled={processing}
-                    className="w-full bg-gold text-ink py-3.5 rounded-xl font-bold text-[14px] hover:bg-gold-dark transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
-                  >
-                    {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Release Funds'}
-                  </button>
-                </div>
-              )}
-
-              {deal.status === 'move_in_confirmed' && !isAdmin && !isModerator && (
-                <div className="p-5 bg-gold/8 border border-gold/20 rounded-xl text-center">
-                  <CheckCircle2 className="w-8 h-8 text-gold mx-auto mb-3" />
-                  <h4 className="text-[14px] font-bold text-paper mb-2">Move-in Confirmed!</h4>
-                  <p className="text-[13px] text-paper/40">
-                    {deal.release_status === 'held_for_review' ? 'The payout is going through a standard first-payout security check before it is released.' : deal.release_status === 'failed' ? 'There was a problem starting the payout. Our team has been notified and is resolving it.' : 'The payment release has started. Bank settlement time depends on the receiving bank.'}
-                  </p>
-                </div>
-              )}
-
-              {/* Funds released, but the payout failed or has not confirmed -- admin/moderator only */}
-              {deal.status === 'funds_released' && deal.transfer_status === 'failed' && (isAdmin || isModerator) && (
-                <div className="p-6 bg-danger/8 border border-danger/25 rounded-xl mx-2 my-2">
-                  <div className="flex items-start gap-3 mb-4">
-                    <div className="w-9 h-9 bg-danger/15 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <AlertTriangle className="w-4 h-4 text-danger" />
-                    </div>
-                    <div>
-                      <h4 className="text-[14px] font-bold text-danger mb-1">Payout Transfer Failed</h4>
-                      <p className="text-[12px] text-paper/50 leading-relaxed">
-                        The deal is marked completed, but the bank transfer to the landlord or agent did not go through. Retry the automated transfer, or mark it paid if you sent the funds manually.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <button
-                      onClick={() => handleAction(retryTransfer)}
-                      disabled={processing}
-                      className="flex-1 flex items-center justify-center gap-2 bg-gold text-ink py-3 rounded-xl font-bold text-[13px] hover:bg-gold-dark transition-colors disabled:opacity-40"
-                    >
-                      {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Retry Transfer'}
-                    </button>
-                    <button
-                      onClick={() => { if (window.confirm('Confirm you have sent this payout manually by bank transfer? This will mark it as paid.')) handleAction(() => markTransferPaidManually()); }}
-                      disabled={processing}
-                      className="flex-1 py-3 bg-white/5 border border-white/10 text-paper/60 rounded-xl font-bold text-[13px] hover:bg-white/8 hover:text-paper transition-colors disabled:opacity-40"
-                    >
-                      Mark as Paid Manually
-                    </button>
-                  </div>
-                </div>
-              )}
-              {/* Completed */}
-              {deal.status === 'funds_released' && deal.transfer_status !== 'failed' && (
+              {deal.status === 'funds_released' && (
                 <div className="p-8 text-center">
                   <div className="w-14 h-14 bg-gold rounded-2xl flex items-center justify-center mx-auto mb-4">
                     <CheckCircle2 className="w-7 h-7 text-paper" />
                   </div>
-                  <h4 className="text-[18px] font-bold text-paper mb-2">Transaction Completed!</h4>
+                  <h4 className="text-[18px] font-bold text-paper mb-2">Transaction Completed</h4>
                   <p className="text-[13px] text-paper/40 max-w-xs mx-auto">
-                    All funds have been released. The tenancy is finalized. Thank you for using Handova!
+                    This transaction is recorded as completed.
                   </p>
                 </div>
               )}
 
-              {/* Cancelled */}
               {deal.status === 'cancelled' && (
                 <div className="p-8 text-center">
                   <div className="w-14 h-14 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -1168,7 +986,6 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
               <div className="space-y-2.5">
                 {(deal.fee_model_version === 2 ? [
                   { label: isSaleDeal ? 'Price' : 'Rent', value: formatNaira(deal.amount), highlight: false },
-                  ...(Number(deal.agency_fee) > 0 ? [{ label: 'Agency fee (paid by tenant)', value: formatNaira(deal.agency_fee), earned: true }] : []),
                   ...(Number(deal.inspection_fee_credit) > 0
                     ? [{ label: 'Inspection fee already received', value: `-${formatNaira(deal.inspection_fee_credit)}`, deduction: true }]
                     : []),

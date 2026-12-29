@@ -207,7 +207,7 @@ export const BookInspectionModal: React.FC<BookInspectionModalProps> = ({
         navigate('/dashboard');
       };
     } else if (
-      ['tenant_interested', 'escrow_started'].includes(existingBooking.status)
+      ['tenant_interested', 'deal_created', 'escrow_started'].includes(existingBooking.status)
     ) {
       message = 'A deal is already being prepared for this property.';
       actionLabel = 'Go to dashboard';

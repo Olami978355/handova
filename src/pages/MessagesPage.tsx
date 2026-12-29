@@ -147,7 +147,7 @@ const chatWindowProps = {
                     <Link to={selectedConversation?.participants?.[0]?.username ? `/u/${selectedConversation.participants[0].username}` : '#'} onClick={(e) => { if (!selectedConversation?.participants?.[0]?.username) e.preventDefault(); }} className="truncate hover:underline">{selectedConversation?.participants?.[0]?.full_name || 'Chat'}</Link>
                   </h3>
                   <p className="text-[11px] text-gold font-medium truncate">
-                    {selectedConversation?.properties?.title || 'Property'}
+                    {selectedConversation?.legal_service_requests?.title || selectedConversation?.properties?.title || (selectedConversation?.legal_request_id ? 'Legal service' : 'Property')}
                   </p>
                 </div>
                 {selectedConversation?.participants?.[0]?.phone && (
@@ -223,7 +223,7 @@ const chatWindowProps = {
                       <Link to={selectedConversation?.participants?.[0]?.username ? `/u/${selectedConversation.participants[0].username}` : '#'} onClick={(e) => { if (!selectedConversation?.participants?.[0]?.username) e.preventDefault(); }} className="truncate hover:underline">{selectedConversation?.participants?.[0]?.full_name || 'Chat'}</Link>
                     </h3>
                     <p className="text-[11px] text-gold font-medium truncate">
-                      {selectedConversation?.properties?.title || 'Property'}
+                      {selectedConversation?.legal_service_requests?.title || selectedConversation?.properties?.title || (selectedConversation?.legal_request_id ? 'Legal service' : 'Property')}
                     </p>
                   </div>
                   {selectedConversation?.participants?.[0]?.phone && (

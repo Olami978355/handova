@@ -46,6 +46,9 @@ serve(async (req) => {
 
     // Payment either happened (paystack_reference is set) or it didn't.
     const isPrePayment = !deal.paystack_reference;
+    if (!isPrePayment && Number(deal.fee_model_version) === 2) {
+      throw new Error('This paid split-payment deal cannot be cancelled automatically until the recipient recovery process is verified.');
+    }
 
     let feeAmount = 0;
     let refundAmount = 0;
@@ -108,7 +111,7 @@ serve(async (req) => {
     });
   } catch (error) {
     console.error('Cancel deal (tenant) error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });

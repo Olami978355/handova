@@ -66,7 +66,8 @@ export const InspectionBookingCard: React.FC<InspectionBookingCardProps> = ({
     inspection_done:      { label: 'Inspection Done',      color: '#9ca3af', bg: 'rgba(156,163,175,0.1)' },
     tenant_interested:    { label: 'Interested',           color: '#D4AF37', bg: 'rgba(212,175,55,0.1)' },
     tenant_declined:      { label: 'Declined',             color: '#9ca3af', bg: 'rgba(156,163,175,0.1)' },
-    escrow_started:       { label: 'Escrow Started',       color: '#D4AF37', bg: 'rgba(212,175,55,0.1)' },
+    deal_created:         { label: 'Deal in Progress',     color: '#D4AF37', bg: 'rgba(212,175,55,0.1)' },
+    escrow_started:       { label: 'Deal in Progress',     color: '#D4AF37', bg: 'rgba(212,175,55,0.1)' },
     refunded:             { label: 'Refunded',             color: '#9ca3af', bg: 'rgba(156,163,175,0.1)' },
     dispute_raised:       { label: 'Dispute Raised',       color: '#E5484D', bg: 'rgba(229,72,77,0.1)' },
     dispute_resolved:     { label: 'Dispute Resolved',     color: '#D4AF37', bg: 'rgba(212,175,55,0.1)' },
@@ -193,12 +194,12 @@ export const InspectionBookingCard: React.FC<InspectionBookingCardProps> = ({
           </div>
         )}
 
-        {/* Escrow started */}
-        {booking.status === 'escrow_started' && (
+        {/* Deal created */}
+        {['deal_created', 'escrow_started'].includes(booking.status) && (
           <div className="flex items-center gap-2 p-3 bg-gold/15 border border-gold/25 rounded-xl mb-4">
             <Shield className="w-4 h-4 text-gold flex-shrink-0" />
             <p className="text-[12px] text-gold font-semibold">
-              Escrow deal is active for this property
+              A deal has been created for this inspection booking
             </p>
           </div>
         )}

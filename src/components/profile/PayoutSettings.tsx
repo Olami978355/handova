@@ -5,7 +5,7 @@ import { parseFunctionError } from '../../lib/parseFunctionError';
 import { NIGERIAN_BANKS } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 
-type PayoutStatus = 'verified' | 'pending_review' | 'rejected' | null;
+type PayoutStatus = 'verified' | 'pending_review' | 'rejected' | 'unavailable' | null;
 
 export const PayoutSettings: React.FC = () => {
   const { profile, refreshProfile } = useAuth();
@@ -21,17 +21,40 @@ export const PayoutSettings: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [payoutStatus, setPayoutStatus] = useState<PayoutStatus>(null);
+  const [payoutStatusLoading, setPayoutStatusLoading] = useState(false);
 
   const selectedBankName = NIGERIAN_BANKS.find(b => b.code === bankCode)?.name;
 
   // Company accounts: load the verification status (only the caller's own row is readable).
   useEffect(() => {
-    if (!isCompany || !hasExisting) return;
+    if (!isCompany || !hasExisting) {
+      setPayoutStatus(null);
+      setPayoutStatusLoading(false);
+      return;
+    }
+
     let cancelled = false;
+    setPayoutStatusLoading(true);
+
     (async () => {
-      const { data } = await supabase.rpc('get_my_company_payout_status');
-      if (!cancelled) setPayoutStatus((data as PayoutStatus) ?? null);
+      try {
+        const { data, error: rpcError } = await supabase.rpc('get_my_company_payout_status');
+        if (cancelled) return;
+
+        if (rpcError) {
+          setPayoutStatus('unavailable');
+        } else if (data === 'verified' || data === 'pending_review' || data === 'rejected') {
+          setPayoutStatus(data);
+        } else {
+          setPayoutStatus('unavailable');
+        }
+      } catch {
+        if (!cancelled) setPayoutStatus('unavailable');
+      } finally {
+        if (!cancelled) setPayoutStatusLoading(false);
+      }
     })();
+
     return () => { cancelled = true; };
   }, [isCompany, hasExisting, profile?.bank_account_number]);
 
@@ -71,7 +94,10 @@ export const PayoutSettings: React.FC = () => {
         body: { accountNumber, bankCode, accountName: resolvedName },
       });
       if (fnError) throw fnError;
-      if (isCompany) setPayoutStatus((data?.verification as PayoutStatus) ?? null);
+      if (isCompany) {
+        setPayoutStatus((data?.verification as PayoutStatus) ?? 'unavailable');
+        setPayoutStatusLoading(false);
+      }
       await refreshProfile();
       setSuccess(true);
       setEditing(false);
@@ -100,6 +126,14 @@ export const PayoutSettings: React.FC = () => {
 
   const companyStatusNote = () => {
     if (!isCompany) return null;
+    if (payoutStatusLoading) {
+      return (
+        <div className="flex items-center gap-2 mb-4 p-3 bg-white/5 border border-white/10 rounded-xl">
+          <Loader2 className="w-3.5 h-3.5 text-paper/50 animate-spin" />
+          <p className="text-[12px] text-paper/60">Checking payout verification status...</p>
+        </div>
+      );
+    }
     if (payoutStatus === 'verified') {
       return (
         <div className="flex items-start gap-2 mb-4 p-3 bg-gold/8 border border-gold/20 rounded-xl">
@@ -122,7 +156,9 @@ export const PayoutSettings: React.FC = () => {
         <p className="text-[12px] text-paper/60 leading-relaxed">
           {payoutStatus === 'pending_review'
             ? 'Pending review. Payouts to this account are on hold until Handova confirms the account name matches your CAC registration.'
-            : 'Not verified yet. Save your payout account again to start verification. Payouts are on hold until it is verified.'}
+            : payoutStatus === 'unavailable'
+              ? 'We could not retrieve this account\'s verification status. Payouts remain on hold until the status can be confirmed. Refresh or contact support.'
+              : 'Not verified yet. Save your payout account again to start verification. Payouts are on hold until it is verified.'}
         </p>
       </div>
     );

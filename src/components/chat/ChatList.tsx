@@ -22,6 +22,7 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleLongPressStart = (conv: Conversation) => {
+    if (conv.legal_request_id) return;
     longPressTimer.current = setTimeout(() => {
       setDeleteTarget(conv);
     }, 600);
@@ -32,7 +33,7 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deleteTarget.legal_request_id) return;
     setDeleting(true);
     try {
       await supabase.from('messages').delete().eq('conversation_id', deleteTarget.id);
@@ -47,9 +48,9 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
   };
 
   const filtered = conversations
-    .filter(conv => !!conv.last_message) // hide ghost conversations with no messages
+    .filter(conv => !!conv.last_message || !!conv.legal_request_id) // retain legal request conversations before first message
     .filter(conv => {
-      const title = conv.properties?.title?.toLowerCase() || '';
+      const title = (conv.legal_service_requests?.title || conv.properties?.title || '').toLowerCase();
       const name = conv.participants?.[0]?.full_name?.toLowerCase() || '';
       const q = search.toLowerCase();
       return title.includes(q) || name.includes(q);
@@ -140,6 +141,8 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
             {filtered.map(conv => {
               const other = conv.participants?.[0];
               const prop = conv.properties;
+              const legalRequest = conv.legal_service_requests;
+              const isLegalConversation = !!conv.legal_request_id;
               const isSelected = selectedId === conv.id;
               // Only show badge when count is a real number > 0
               const unreadCount = conv.unread_count && conv.unread_count > 0
@@ -164,14 +167,14 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
                 >
                   {/* Property image */}
                   <div className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center overflow-hidden flex-shrink-0 border border-white/6">
-                    {prop?.images?.[0] ? (
+                    {!isLegalConversation && prop?.images?.[0] ? (
                       <img
                         src={prop.images[0]}
                         alt=""
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <Home className="w-5 h-5 text-white/20" />
+                      isLegalConversation ? <MessageSquare className="w-5 h-5 text-gold/70" /> : <Home className="w-5 h-5 text-white/20" />
                     )}
                   </div>
 
@@ -192,7 +195,7 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
                       </span>
                     </div>
                     <p className="text-[10px] text-gold font-bold uppercase tracking-wider mb-0.5 truncate">
-                      {prop?.title || 'Property'}
+                      {legalRequest?.title || prop?.title || (isLegalConversation ? 'Legal service' : 'Property')}
                     </p>
                     <p className={`text-[11px] truncate ${
                       hasUnread

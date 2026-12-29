@@ -107,6 +107,7 @@ const BookingBadge = ({ status }: { status: string }) => {
     inspection_done: 'Visit completed',
     tenant_interested: 'Interested',
     tenant_declined: 'Declined',
+    deal_created: 'Deal in progress',
     escrow_started: 'Deal in progress',
     refunded: 'Refunded',
     dispute_raised: 'Dispute open',
@@ -683,7 +684,7 @@ export default function Dashboard() {
               {isTenant ? (
                 <>
                   <StatCard icon={Calendar} value={bookings.length} label="Inspections" />
-                  <StatCard icon={CreditCard} value={deals.length} label="Escrow deals" onClick={() => document.getElementById('deals-section')?.scrollIntoView({ behavior: 'smooth' })} />
+                  <StatCard icon={CreditCard} value={deals.length} label="Deals" onClick={() => document.getElementById('deals-section')?.scrollIntoView({ behavior: 'smooth' })} />
                   <StatCard
                     icon={Heart}
                     value={savedProperties.length}
@@ -701,7 +702,7 @@ export default function Dashboard() {
                     onClick={() => navigate('/listings')}
                   />
                   <StatCard icon={Clock} value={pendingListings} label="Awaiting review" />
-                  <StatCard icon={CreditCard} value={deals.length} label="Escrow deals" onClick={() => document.getElementById('deals-section')?.scrollIntoView({ behavior: 'smooth' })} />
+                  <StatCard icon={CreditCard} value={deals.length} label="Deals" onClick={() => document.getElementById('deals-section')?.scrollIntoView({ behavior: 'smooth' })} />
                   <StatCard icon={Calendar} value={newBookings} label="New bookings" />
                 </>
               )}
@@ -893,7 +894,7 @@ export default function Dashboard() {
                                   </div>
                                 )}
 
-                                {booking.status === 'escrow_started' && (
+                                {['deal_created', 'escrow_started'].includes(booking.status) && (
                                   <Link
                                     to="/dashboard"
                                     className="mt-2 flex items-center justify-center gap-2 py-2.5 bg-gold text-ink rounded-xl font-bold text-[12px] hover:bg-gold-dark transition-colors"

@@ -28,6 +28,7 @@ const statusStyles: Record<string, string> = {
   inspection_done: 'bg-amber-50 text-amber-800 border-amber-200',
   tenant_interested: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   tenant_declined: 'bg-stone-100 text-stone-600 border-stone-200',
+  deal_created: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   escrow_started: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   refunded: 'bg-stone-100 text-stone-600 border-stone-200',
   dispute_raised: 'bg-red-50 text-red-700 border-red-200',
@@ -41,7 +42,8 @@ const statusLabels: Record<string, string> = {
   inspection_done: 'Inspection completed',
   tenant_interested: 'Tenant interested',
   tenant_declined: 'Tenant declined',
-  escrow_started: 'Escrow started',
+  deal_created: 'Deal in progress',
+  escrow_started: 'Deal in progress',
   refunded: 'Refunded',
   dispute_raised: 'Dispute raised',
   dispute_resolved: 'Dispute resolved',
@@ -58,7 +60,7 @@ export const LandlordBookingsList: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [expandedProperty, setExpandedProperty] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [startingEscrow, setStartingEscrow] = useState<string | null>(null);
+  const [creatingDeal, setCreatingDeal] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -163,27 +165,31 @@ export const LandlordBookingsList: React.FC = () => {
     }
   };
 
-  const handleStartEscrow = async (bookingId: string) => {
-    setStartingEscrow(bookingId);
+  const handleCreateDeal = async (bookingId: string) => {
+    setCreatingDeal(bookingId);
     setActionError(null);
 
     try {
       if (!(await requireValidSession())) return;
 
-      const { error } = await supabase.functions.invoke(
-        'start-escrow-from-booking',
+      const { data, error } = await supabase.functions.invoke(
+        'create-deal-from-booking',
         { body: { bookingId } }
       );
 
       if (error) throw error;
+      if (!data?.dealId) {
+        throw new Error('Deal creation returned no deal ID');
+      }
 
       await fetchData();
+      navigate(`/deals/${data.dealId}`);
     } catch (err: unknown) {
       setActionError(
-        err instanceof Error ? err.message : 'Failed to start escrow'
+        err instanceof Error ? err.message : 'Failed to create deal'
       );
     } finally {
-      setStartingEscrow(null);
+      setCreatingDeal(null);
     }
   };
 
@@ -471,16 +477,16 @@ export const LandlordBookingsList: React.FC = () => {
                               !property.has_active_deal && (
                                 <button
                                   type="button"
-                                  onClick={() => handleStartEscrow(booking.id)}
-                                  disabled={startingEscrow === booking.id}
+                                  onClick={() => handleCreateDeal(booking.id)}
+                                  disabled={creatingDeal === booking.id}
                                   className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#25251f] px-4 py-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#3b3b32] disabled:opacity-50"
                                 >
-                                  {startingEscrow === booking.id ? (
+                                  {creatingDeal === booking.id ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                   ) : (
                                     <Shield className="h-3.5 w-3.5" />
                                   )}
-                                  Start escrow
+                                  Create deal
                                 </button>
                               )}
 
@@ -495,12 +501,11 @@ export const LandlordBookingsList: React.FC = () => {
                             </button>
                           </div>
 
-                          {booking.status === 'escrow_started' && (
+                          {['deal_created', 'escrow_started'].includes(booking.status) && (
                             <div className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-100 bg-emerald-50 p-3">
                               <Shield className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                               <p className="text-[10px] leading-relaxed text-emerald-800">
-                                An escrow deal has been started for this
-                                inspection booking.
+                                A deal has been created for this inspection booking.
                               </p>
                             </div>
                           )}

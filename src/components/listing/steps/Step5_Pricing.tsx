@@ -34,6 +34,7 @@ export const Step5_Pricing: React.FC<StepProps> = ({ form }) => {
   const listingType = watch('listing_type');
   const price = watch('price');
   const pricePeriod = watch('price_period');
+  const companyId = watch('company_id');
   const [showBreakdown, setShowBreakdown] = useState(false);
 
   const periods = [
@@ -54,7 +55,8 @@ export const Step5_Pricing: React.FC<StepProps> = ({ form }) => {
     return pricePeriod ? map[pricePeriod] || '' : '';
   };
 
-  const platformFeeAmount = price > 0 ? price * 0.02 : 0;
+  const platformFeeRate = companyId ? 0 : 0.02;
+  const platformFeeAmount = price > 0 ? Math.round(price * platformFeeRate) : 0;
   const customerTotal = price > 0 ? price + platformFeeAmount : 0;
   const listedAmount = price > 0 ? price : 0;
 
@@ -236,11 +238,11 @@ export const Step5_Pricing: React.FC<StepProps> = ({ form }) => {
 
               <div className="flex items-center justify-between py-2.5 border-b border-white/5">
                 <span className="text-[13px] text-paper/55">
-                  Handova platform fee (2%)
+                  Handova platform fee ({companyId ? '0%' : '2%'})
                 </span>
 
                 <span className="text-[13px] font-bold text-paper tabular-nums">
-                  +{formatNaira(platformFeeAmount)}
+                  {platformFeeAmount > 0 ? '+' : ''}{formatNaira(platformFeeAmount)}
                 </span>
               </div>
 
@@ -261,9 +263,9 @@ export const Step5_Pricing: React.FC<StepProps> = ({ form }) => {
               </div>
 
               <p className="text-[10px] text-paper/30 leading-relaxed mt-3">
-                The 2% Handova platform fee is added to the tenant or buyer's
-                payment. Separately agreed agent or company commissions are
-                not fixed by Handova.
+                {companyId
+                  ? 'Company-originated listings have no Handova transaction fee. Any agent commission is arranged and settled privately by the company.'
+                  : 'The 2% Handova platform fee is added to the tenant or buyer’s payment. Any agent commission is agreed privately with the property owner and is not calculated or collected by Handova.'}
               </p>
             </div>
           )}
