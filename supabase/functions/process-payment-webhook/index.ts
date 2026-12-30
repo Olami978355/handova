@@ -585,7 +585,12 @@ serve(async (req) => {
         throw new Error('Paystack could not verify the subscription transaction as successful');
       }
 
-      const amountKobo = Number(transaction.amount);
+      // Paystack's amount includes customer-paid fees; requested_amount
+      // is the subscription price reserved by Handova.
+      const amountKobo = Number(transaction.requested_amount);
+      const chargedAmountKobo = Number(transaction.amount);
+      const feesKobo =
+        transaction.fees == null ? null : Number(transaction.fees);
       const transactionId = Number(transaction.id);
 
       const expectedPrices: Record<string, Record<string, number>> = {
@@ -606,7 +611,14 @@ serve(async (req) => {
         metadata.plan_code !== incomingMetadata.plan_code ||
         metadata.billing_interval !== incomingMetadata.billing_interval ||
         !expectedAmount ||
+        !Number.isSafeInteger(amountKobo) ||
         amountKobo !== expectedAmount ||
+        !Number.isSafeInteger(chargedAmountKobo) ||
+        chargedAmountKobo < amountKobo ||
+        (feesKobo !== null &&
+          (!Number.isSafeInteger(feesKobo) ||
+            feesKobo < 0 ||
+            chargedAmountKobo !== amountKobo + feesKobo)) ||
         !Number.isSafeInteger(transactionId) ||
         transactionId <= 0
       ) {
