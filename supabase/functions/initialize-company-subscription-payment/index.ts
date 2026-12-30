@@ -261,6 +261,11 @@ serve(async (req) => {
             : { amount: amountKobo }),
           currency: 'NGN',
           reference,
+          callback_url: `${(
+            req.headers.get('origin') ||
+            Deno.env.get('SITE_URL') ||
+            'https://rent-easy-ruby.vercel.app'
+          ).replace(/\/+$/, '')}/subscription?payment=return`,
           metadata: {
             payment_type: 'company_subscription',
             billing_method: billingMethod,

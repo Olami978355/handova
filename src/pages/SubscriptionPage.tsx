@@ -104,6 +104,14 @@ export default function SubscriptionPage() {
 
   useEffect(() => {
     void loadSubscription();
+
+    const handlePageShow = () => {
+      setBusyPlan(null);
+      void loadSubscription();
+    };
+
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
   }, [loadSubscription]);
 
   const startCheckout = async (planCode: PlanCode) => {
