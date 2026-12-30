@@ -44,6 +44,13 @@ serve(async (req) => {
       throw new Error(`Cannot generate an agreement for a deal in ${deal.status} status.`);
     }
 
+    if (deal.agreement_source === 'in_person' ||
+        deal.agreement_source === 'uploaded' ||
+        (deal.agreement_source !== 'generated' &&
+         (deal.agreement_url || deal.agreement_path))) {
+      throw new Error('This deal is already using another agreement route.');
+    }
+
     const propertyRow = Array.isArray(deal.properties) ? deal.properties[0] : deal.properties;
     const isSale = propertyRow?.transaction_type === 'sell';
     const property = propertyRow;
@@ -55,6 +62,39 @@ serve(async (req) => {
     const { data: agent } = deal.agent_id
       ? await adminSupabase.from('profiles').select('full_name, email').eq('id', deal.agent_id).single()
       : { data: null };
+
+    // A successful payment may fund exactly one generated agreement.
+    const { data: agreementPayment, error: agreementPaymentError } =
+      await adminSupabase
+        .from('agreement_payments')
+        .select('id,status,generated_at')
+        .eq('deal_id', dealId)
+        .eq('status', 'succeeded')
+        .order('paid_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+    if (agreementPaymentError) throw agreementPaymentError;
+
+    if (!agreementPayment) {
+      return new Response(JSON.stringify({
+        error: 'Agreement generation requires a verified payment.',
+        code: 'AGREEMENT_PAYMENT_REQUIRED',
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 402,
+      });
+    }
+
+    if (agreementPayment.generated_at) {
+      return new Response(JSON.stringify({
+        error: 'This agreement-generation payment has already been used.',
+        code: 'AGREEMENT_ALREADY_GENERATED',
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 409,
+      });
+    }
 
     const docTitle = isSale ? 'CONTRACT OF SALE' : 'TENANCY AGREEMENT';
     const partyBLabel = isSale ? 'SELLER' : 'LANDLORD';
@@ -142,9 +182,12 @@ serve(async (req) => {
 
     // ── Parties ──
     sectionHeading('PARTIES');
-    const ownerName = agent?.full_name || landlord?.full_name || 'N/A';
-    const ownerEmail = agent?.email || landlord?.email || '';
-    drawText(`${partyBLabel}: ${ownerName}${ownerEmail ? ` (${ownerEmail})` : ''}${agent ? ' — acting as agent for the property owner' : ''}`);
+    const ownerName = landlord?.full_name || 'N/A';
+    const ownerEmail = landlord?.email || '';
+    drawText(`${partyBLabel}: ${ownerName}${ownerEmail ? ` (${ownerEmail})` : ''}`);
+    if (agent) {
+      drawText(`AGENT / REPRESENTATIVE: ${agent.full_name || 'N/A'}${agent.email ? ` (${agent.email})` : ''}`);
+    }
     drawText(`${partyALabel}: ${tenant?.full_name || 'N/A'}${tenant?.email ? ` (${tenant.email})` : ''}`);
     y -= 10;
 
@@ -163,12 +206,12 @@ serve(async (req) => {
     sectionHeading(isSale ? 'SALE TERMS' : 'TENANCY TERMS');
     if (isSale) {
       drawText(`Purchase Price: ${formatNaira(deal.amount)}`);
-      drawText('Payment is made in full into Handova escrow before handover proceeds.');
+      drawText('The Buyer shall pay the Purchase Price in accordance with the payment arrangements agreed by the Buyer and Seller. Handover shall take place in accordance with this Agreement.');
     } else {
       drawText(`Rent Amount: ${formatNaira(deal.amount)}${property.price_period && property.price_period !== 'outright' ? ` / ${property.price_period}` : ''}`);
       if (deal.duration) drawText(`Duration: ${deal.duration}`);
       if (deal.move_in_date) drawText(`Move-in Date: ${new Date(deal.move_in_date).toLocaleDateString('en-NG')}`);
-      drawText('Rent is paid in full into Handova escrow before move-in and released to the Landlord only after the Tenant confirms move-in.');
+      drawText('The Tenant shall pay the agreed rent in accordance with the payment arrangements for this transaction. The Landlord shall provide possession in accordance with this Agreement.');
     }
     y -= 10;
 
@@ -224,9 +267,9 @@ serve(async (req) => {
       y -= 10;
     }
 
-    // ── Escrow ──
-    sectionHeading('ESCROW');
-    drawText(`Funds for this transaction are held in escrow by Handova and released to the ${partyBLabel.toLowerCase()} only after the ${partyALabel.toLowerCase()} confirms ${isSale ? 'handover' : 'move-in'} of the Property.`);
+    // ── Payment and handover ──
+    sectionHeading('PAYMENT AND HANDOVER');
+    drawText(`The parties shall complete payment and ${isSale ? 'property handover' : 'move-in'} in accordance with this Agreement. Each party is responsible for fulfilling their respective obligations.`);
     y -= 10;
 
     // ── Governing law ──
@@ -246,7 +289,7 @@ serve(async (req) => {
 
     // ── Handova's role ──
     sectionHeading("HANDOVA'S ROLE");
-    drawText('Handova acts solely as a facilitator and escrow agent for this transaction. Handova is not a party to this Agreement and is not liable for either party\'s compliance with its terms.');
+    drawText('Handova provides the digital platform and payment facilitation services used in connection with this transaction. Handova is not a party to this Agreement and does not replace the independent legal obligations of either party.');
     y -= 16;
 
     // ── Signatures ──
@@ -269,30 +312,51 @@ serve(async (req) => {
 
     const pdfBytes = await pdfDoc.save();
 
-    const filePath = `${dealId}/agreement.pdf`;
+    const filePath = `${dealId}/generated-${crypto.randomUUID()}.pdf`;
     const { error: uploadError } = await adminSupabase.storage
       .from('agreements')
-      .upload(filePath, pdfBytes, { contentType: 'application/pdf', upsert: true });
+      .upload(filePath, pdfBytes, { contentType: 'application/pdf', upsert: false });
     if (uploadError) throw uploadError;
 
     const { data: signedUrlData, error: signedUrlError } = await adminSupabase.storage
       .from('agreements')
       .createSignedUrl(filePath, 60 * 60 * 24 * 7);
-    if (signedUrlError) throw signedUrlError;
+
+    if (signedUrlError || !signedUrlData?.signedUrl) {
+      await adminSupabase.storage.from('agreements').remove([filePath]);
+      throw signedUrlError || new Error('Could not create agreement access URL.');
+    }
+
     const publicUrl = signedUrlData.signedUrl;
 
-    const { error: updateError } = await adminSupabase
-      .from('deals')
-      .update({
-        status: 'agreement_draft',
-        agreement_url: publicUrl,
-        agreement_path: filePath,
-        agreement_source: 'generated',
-        agreement_fee: AGREEMENT_FEE,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', dealId);
-    if (updateError) throw updateError;
+    // The payment claim and deal attachment are committed together.
+    // A failed attachment rolls back the payment claim automatically.
+    const generatedAt = new Date().toISOString();
+
+    const { data: attached, error: attachError } = await adminSupabase.rpc(
+      'attach_generated_agreement',
+      {
+        p_payment_id: agreementPayment.id,
+        p_deal_id: dealId,
+        p_generated_at: generatedAt,
+        p_agreement_url: publicUrl,
+        p_agreement_path: filePath,
+      }
+    );
+
+    if (attachError || attached !== true) {
+      await adminSupabase.storage.from('agreements').remove([filePath]);
+
+      if (attachError) throw attachError;
+
+      return new Response(JSON.stringify({
+        error: 'The agreement could not be attached. Refresh the deal and try again.',
+        code: 'AGREEMENT_ATTACHMENT_FAILED',
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 409,
+      });
+    }
 
     await logDealAction(adminSupabase, dealId, 'agreement_generated', user.id, { fee: AGREEMENT_FEE, doc_type: docTitle });
 
@@ -318,7 +382,7 @@ serve(async (req) => {
     });
   } catch (error) {
     console.error('Generate agreement error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });

@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createSupabaseClient, createAdminClient, getServiceRoleKey } from '../_shared/supabase.ts';
-import { logDealAction, notifyDealParties, corsHeaders } from '../_shared/utils.ts';
+import { logDealAction, corsHeaders } from '../_shared/utils.ts';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -25,8 +25,29 @@ serve(async (req) => {
     if (!allowedTypes.includes(file.type)) {
       throw new Error('Only PDF and image files (JPG, PNG, WebP) are allowed');
     }
-    if (file.size > 20 * 1024 * 1024) {
-      throw new Error('File size exceeds 20MB limit');
+    if (file.size === 0 || file.size > 20 * 1024 * 1024) {
+      throw new Error('File must be between 1 byte and 20MB');
+    }
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const startsWith = (...signature: number[]) =>
+      signature.every((value, index) => bytes[index] === value);
+
+    const isPdf = startsWith(0x25, 0x50, 0x44, 0x46, 0x2D);
+    const isJpeg = startsWith(0xFF, 0xD8, 0xFF);
+    const isPng = startsWith(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A);
+    const isWebp = bytes.length >= 12 &&
+      String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' &&
+      String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
+
+    const validSignature =
+      (file.type === 'application/pdf' && isPdf) ||
+      (file.type === 'image/jpeg' && isJpeg) ||
+      (file.type === 'image/png' && isPng) ||
+      (file.type === 'image/webp' && isWebp);
+
+    if (!validSignature) {
+      throw new Error('The file content does not match its declared file type.');
     }
 
     // 3. Verify caller authentication
@@ -42,38 +63,74 @@ serve(async (req) => {
 
     if (dealError || !deal) throw new Error('Deal not found');
 
+    // Do not allow agreement methods to overwrite one another.
+    if (deal.agreement_source === 'in_person' ||
+        deal.agreement_source === 'generated' ||
+        deal.agreement_source === 'uploaded' ||
+        deal.agreement_url ||
+        deal.agreement_path) {
+      throw new Error('An agreement route or document has already been selected for this deal.');
+    }
+
+    if (!['agreement_draft', 'agreement_sent'].includes(deal.status)) {
+      throw new Error('This deal is no longer accepting an uploaded agreement.');
+    }
+
     // 5. Validate caller has permission (landlord or agent)
     if (user.id !== deal.landlord_id && user.id !== deal.agent_id) {
       throw new Error('Permission denied. Only the landlord or agent can upload the agreement.');
     }
 
     // 6. Upload to Storage
-    const filePath = `${dealId}/agreement.pdf`;
-    const { data: uploadData, error: uploadError } = await adminSupabase.storage
+    const extensionByType: Record<string, string> = {
+      'application/pdf': 'pdf',
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+    };
+
+    const filePath = `${dealId}/uploaded-${crypto.randomUUID()}.${extensionByType[file.type]}`;
+    const { error: uploadError } = await adminSupabase.storage
       .from('agreements')
-      .upload(filePath, file, {
+      .upload(filePath, bytes, {
         contentType: file.type,
-        upsert: true,
+        upsert: false,
       });
 
     if (uploadError) throw uploadError;
 
-    // Get public URL
-    const { data: { publicUrl } } = adminSupabase.storage
+    const { data: signedData, error: signedError } = await adminSupabase.storage
       .from('agreements')
-      .getPublicUrl(filePath);
+      .createSignedUrl(filePath, 60 * 10);
 
-    // 7. Update deal status and agreement_url
-    const { error: updateError } = await adminSupabase
+    if (signedError || !signedData?.signedUrl) {
+      await adminSupabase.storage.from('agreements').remove([filePath]);
+      throw new Error('Could not create a secure agreement viewing link.');
+    }
+
+    // Save the private storage path, not a permanent public URL.
+    const { data: claimedDeal, error: updateError } = await adminSupabase
       .from('deals')
-      .update({ 
-        status: 'agreement_draft', 
-        agreement_url: publicUrl,
-        updated_at: new Date().toISOString() 
+      .update({
+        status: 'agreement_draft',
+        agreement_source: 'uploaded',
+        agreement_path: filePath,
+        agreement_url: signedData.signedUrl,
+        updated_at: new Date().toISOString()
       })
-      .eq('id', dealId);
+      .eq('id', dealId)
+      .in('status', ['agreement_draft', 'agreement_sent'])
+      .is('agreement_source', null)
+      .is('agreement_path', null)
+      .is('agreement_url', null)
+      .select('id')
+      .maybeSingle();
 
-    if (updateError) throw updateError;
+    if (updateError || !claimedDeal) {
+      await adminSupabase.storage.from('agreements').remove([filePath]);
+      if (updateError) throw updateError;
+      throw new Error('Another agreement route was selected. Refresh the deal and try again.');
+    }
 
     // 8. Log action
     await logDealAction(adminSupabase, dealId, 'agreement_uploaded', user.id, {
@@ -118,13 +175,13 @@ serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ success: true, agreement_url: publicUrl }), {
+    return new Response(JSON.stringify({ success: true, agreement_url: signedData.signedUrl, agreement_path: filePath }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 200,
     });
   } catch (error) {
     console.error('Upload agreement error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });

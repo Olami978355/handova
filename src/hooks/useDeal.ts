@@ -7,6 +7,10 @@ export function useDeal(dealId: string) {
   const { user, profile } = useAuth();
   const [deal, setDeal] = useState<Deal | null>(null);
   const [logs, setLogs] = useState<DealLog[]>([]);
+  const [agreementAcknowledgements, setAgreementAcknowledgements] = useState({
+    tenant: false,
+    landlord: false,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [delegatePreview, setDelegatePreview] = useState<{
@@ -106,6 +110,22 @@ export function useDeal(dealId: string) {
         accepted_delegates: acceptedDelegates,
       });
 
+      const { data: acknowledgementRows, error: acknowledgementError } =
+        await supabase
+          .from('deal_agreement_acknowledgements')
+          .select('side, user_id, acknowledged_at')
+          .eq('deal_id', dealId);
+
+      if (acknowledgementError) {
+        console.warn('Agreement acknowledgement status unavailable:', acknowledgementError.message);
+        setAgreementAcknowledgements({ tenant: false, landlord: false });
+      } else {
+        setAgreementAcknowledgements({
+          tenant: acknowledgementRows?.some(row => row.side === 'tenant') ?? false,
+          landlord: acknowledgementRows?.some(row => row.side === 'landlord') ?? false,
+        });
+      }
+
       const { data: logData, error: logError } = await supabase
         .from('deal_logs')
         .select('*')
@@ -169,46 +189,40 @@ export function useDeal(dealId: string) {
 
   const uploadAgreement = async (file: File) => {
     try {
-      const fileExt = file.name.split('.').pop();
-      const filePath = `${dealId}/agreement.${fileExt}`;
-      const { error: uploadError } = await supabase.storage
-        .from('agreements')
-        .upload(filePath, file, { upsert: true });
-      if (uploadError) throw uploadError;
-
-      const { data: signedUrlData, error: signedUrlError } = await supabase.storage
-        .from('agreements')
-        .createSignedUrl(filePath, 60 * 60 * 24 * 7);
-      if (signedUrlError) throw signedUrlError;
-
-      const { error: updateError } = await supabase
-        .from('deals')
-        .update({
-          agreement_url: signedUrlData.signedUrl,
-          agreement_path: filePath,
-          status: 'agreement_draft',
-        })
-        .eq('id', dealId);
-      if (updateError) throw updateError;
-
-      if (deal?.tenant_id) {
-        try {
-          await supabase.from('notifications').insert({
-            user_id: deal.tenant_id,
-            title: 'Tenancy Agreement Ready for Review',
-            body: `Your tenancy agreement for ${deal.properties?.title || 'the property'} has been uploaded. Please review it before making your escrow payment.`,
-            type: 'deal_state_change',
-            link: `/deals/${dealId}`,
-          });
-        } catch (notifyErr) {
-          console.error('Notification insert failed (non-fatal):', notifyErr);
-        }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        return { success: false, error: 'Your session has expired. Please log in again.' };
       }
+
+      const formData = new FormData();
+      formData.append('dealId', dealId);
+      formData.append('file', file);
+
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/upload-agreement`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          },
+          body: formData,
+        }
+      );
+
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Agreement upload failed.');
+      }
+
       await fetchDeal();
-      return { success: true };
-    } catch (err: any) {
+      return { success: true, data: result };
+    } catch (err) {
       console.error('Error uploading agreement:', err);
-      return { success: false, error: err.message };
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Agreement upload failed.',
+      };
     }
   };
 
@@ -247,7 +261,7 @@ export function useDeal(dealId: string) {
         await supabase.from('notifications').insert({
           user_id: ownerId,
           title: 'Tenant Approved the Agreement',
-          body: `The tenant has reviewed and approved the tenancy agreement for ${deal?.properties?.title || 'your property'}. They will now proceed with escrow payment.`,
+          body: `The tenant has reviewed and approved the tenancy agreement for ${deal?.properties?.title || 'your property'}. The agreement is ready for both parties to sign.`,
           type: 'deal_state_change',
           link: `/deals/${dealId}`,
         });
@@ -260,7 +274,25 @@ export function useDeal(dealId: string) {
     }
   };
 
-  const skipAgreement = () => callEdgeFunction('skip-agreement');
+  const skipAgreement = async () => {
+    const confirmed = window.confirm(
+      'Confirm that the agreement has been completed in person. This records your acknowledgement only; it is not an electronic signature.'
+    );
+
+    if (!confirmed) return { success: false, error: 'Acknowledgement cancelled.' };
+
+    const { data, error } = await supabase.rpc(
+      'acknowledge_in_person_agreement',
+      { p_deal_id: dealId }
+    );
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    await fetchDeal();
+    return { success: true, data };
+  };
 
   const requestAgreementChanges = async (reason: string) => {
     try {
@@ -299,7 +331,55 @@ export function useDeal(dealId: string) {
   const cancelDeal = (reason: string) => callEdgeFunction('cancel-deal', { reason });
   const cancelDealAsTenant = (reason: string) => callEdgeFunction('cancel-deal-tenant', { reason });
   const signAgreement = () => callEdgeFunction('sign-agreement');
-  const generateAgreement = () => callEdgeFunction('generate-agreement');
+  const generateAgreement = async () => {
+    // First reserve or retrieve the separate agreement-generation payment.
+    const { data, error } = await supabase.functions.invoke(
+      'initialize-agreement-payment',
+      { body: { deal_id: dealId } }
+    );
+
+    if (error) {
+      let paymentError = error.message || 'Could not start agreement payment.';
+      let alreadyPaid = false;
+
+      try {
+        const response = error.context;
+        if (response && typeof response.clone === 'function') {
+          const details = await response.clone().json();
+          const detailMessage = String(details?.error || details?.message || '');
+          paymentError = detailMessage || paymentError;
+          alreadyPaid =
+            /already.{0,30}(paid|completed)|payment.{0,30}(already|completed)/i.test(detailMessage) ||
+            /AGREEMENT_ALREADY_PAID|AGREEMENT_PAYMENT_ALREADY_COMPLETED/i.test(String(details?.code || ''));
+        }
+      } catch {
+        // Keep the original error if the response has no readable JSON body.
+      }
+
+      if (!alreadyPaid) {
+        return { success: false, error: paymentError };
+      }
+
+      // A verified payment already exists; proceed to document generation.
+      return callEdgeFunction('generate-agreement');
+    }
+
+    if (data?.already_paid === true || data?.status === 'already_paid') {
+      return callEdgeFunction('generate-agreement');
+    }
+
+    const checkoutUrl = data?.authorization_url || data?.checkout_url;
+
+    if (checkoutUrl) {
+      window.location.assign(checkoutUrl);
+      return { success: true, payment_required: true, error: undefined };
+    }
+
+    return {
+      success: false,
+      error: 'Payment could not be started. Please try again.'
+    };
+  };
   const markDisputed = (reason: string) => callEdgeFunction('mark-disputed', { reason });
 
   return {
@@ -314,6 +394,7 @@ export function useDeal(dealId: string) {
     approveDraftAgreement,
     requestAgreementChanges,
     skipAgreement,
+    agreementAcknowledgements,
     signAgreement,
     generateAgreement,
     markDisputed,

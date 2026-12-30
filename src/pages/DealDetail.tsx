@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
   Shield, CheckCircle2, Clock, FileText, CreditCard,
   Home, AlertTriangle, Loader2, ArrowLeft, Download,
@@ -111,10 +111,11 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
 export default function DealDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const {
     deal, logs, loading, error, delegatePreview,
-    uploadAgreement, generateAgreement, approveDraftAgreement, requestAgreementChanges, getAgreementViewUrl,
+    uploadAgreement, generateAgreement, approveDraftAgreement, requestAgreementChanges, getAgreementViewUrl, skipAgreement, agreementAcknowledgements,
     signAgreement, markDisputed, cancelDeal, cancelDealAsTenant,
     isTenant, isLandlord, isAgent, isAdmin, isModerator,
     refresh,
@@ -182,6 +183,63 @@ export default function DealDetail() {
   const [lawyerBooking, setLawyerBooking] = useState<Record<string, unknown> | null>(null);
   const [submittingRating, setSubmittingRating] = useState(false);
   const { toast, showToast, hideToast } = useToast();
+
+  const agreementReturnHandled = React.useRef(false);
+
+  useEffect(() => {
+    if (
+      searchParams.get('agreement_payment') !== 'return' ||
+      !deal ||
+      !user ||
+      loading ||
+      agreementReturnHandled.current
+    ) return;
+
+    agreementReturnHandled.current = true;
+
+    void (async () => {
+      setProcessing(true);
+      try {
+        const { data, error: reconcileError } =
+          await supabase.functions.invoke('reconcile-agreement-payment', {
+            body: { deal_id: deal.id },
+          });
+
+        if (reconcileError) {
+          throw new Error(await parseFunctionError(
+            reconcileError,
+            'Could not confirm the agreement payment.'
+          ));
+        }
+
+        if (!data?.success) {
+          throw new Error(data?.error || 'Agreement payment is not confirmed yet.');
+        }
+
+        if (!data.already_generated) {
+          const result = await generateAgreement();
+          if (!result.success) {
+            throw new Error(result.error || 'Payment confirmed, but agreement generation did not finish.');
+          }
+        }
+
+        await refresh();
+        const cleanParams = new URLSearchParams(searchParams);
+        cleanParams.delete('agreement_payment');
+        setSearchParams(cleanParams, { replace: true });
+        showToast('Agreement payment confirmed.');
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Agreement payment reconciliation failed.',
+          true
+        );
+      } finally {
+        setProcessing(false);
+      }
+    })();
+  }, [searchParams, deal?.id, user?.id, loading]);
+
+
 
   useEffect(() => {
     if (!deal || !user || isTenant) return;
@@ -277,7 +335,7 @@ export default function DealDetail() {
 
   const statusSteps = [
     { id: 'agreement_draft', label: 'Agreement', icon: FileText },
-    { id: 'agreement_sent', label: 'Signed', icon: CheckCircle2 },
+    { id: 'agreement_sent', label: 'Awaiting Signatures', icon: CheckCircle2 },
     { id: 'pending_payment', label: 'Payment', icon: CreditCard },
     { id: 'payment_received', label: 'Received', icon: CheckCircle2 },
     { id: 'move_in_confirmed', label: isSaleDeal ? 'Handover' : 'Move In', icon: Key },
@@ -526,7 +584,65 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
                     disabled={processing}
                     className="w-full mt-3 bg-white/5 text-paper/70 border border-white/10 py-3 rounded-xl font-bold text-[13px] hover:bg-white/8 transition-colors disabled:opacity-40 flex items-center justify-center gap-2"
                   >
-                    Generate {isSaleDeal ? 'Contract' : 'Agreement'} for Me (₦10,000 fee, deducted from payout)
+                    Generate {isSaleDeal ? 'Contract' : 'Agreement'} for Me (₦10,000 payment)
+                  </button>
+                </div>
+              )}
+
+              {/* In-person agreement: each side acknowledges independently */}
+              {deal.status === 'agreement_draft' && !deal.agreement_url &&
+                (isTenant || isLandlord || isAgent) && (
+                <div className="mt-4 p-5 bg-white/4 border border-white/8 rounded-xl">
+                  <h4 className="text-[14px] font-bold text-paper mb-2">
+                    Agreement completed in person?
+                  </h4>
+                  <p className="text-[12px] text-paper/45 leading-relaxed mb-4">
+                    If both parties have completed the agreement outside Handova, each party should confirm here. This records acknowledgement, not an electronic signature.
+                  </p>
+                  <div className="space-y-2 mb-4">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="text-paper/55">Tenant</span>
+                      <span className={agreementAcknowledgements.tenant ? "text-emerald-400 font-semibold" : "text-paper/35"}>
+                        {agreementAcknowledgements.tenant ? "Confirmed" : "Awaiting confirmation"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="text-paper/55">Property side</span>
+                      <span className={agreementAcknowledgements.landlord ? "text-emerald-400 font-semibold" : "text-paper/35"}>
+                        {agreementAcknowledgements.landlord ? "Confirmed" : "Awaiting confirmation"}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      setProcessing(true);
+                      const result = await skipAgreement();
+                      setProcessing(false);
+                      if (!result.success) {
+                        if (result.error !== 'Acknowledgement cancelled.') {
+                          showToast(result.error || 'Could not record acknowledgement', true);
+                        }
+                      } else {
+                        showToast(
+                          result.data?.complete
+                            ? 'Both parties have confirmed the in-person agreement.'
+                            : 'Your acknowledgement has been recorded. The other party must confirm too.'
+                        );
+                      }
+                    }}
+                    disabled={
+                      processing ||
+                      (isTenant && agreementAcknowledgements.tenant) ||
+                      ((isLandlord || isAgent) && agreementAcknowledgements.landlord)
+                    }
+                    className="w-full bg-white/5 text-paper border border-white/10 py-3 rounded-xl font-bold text-[13px] hover:bg-white/8 transition-colors disabled:opacity-40"
+                  >
+                    {processing
+                      ? 'Recording...'
+                      : ((isTenant && agreementAcknowledgements.tenant) ||
+                         ((isLandlord || isAgent) && agreementAcknowledgements.landlord))
+                        ? 'Your confirmation is recorded'
+                        : 'Confirm in-person agreement'}
                   </button>
                 </div>
               )}
@@ -554,7 +670,7 @@ if (!allowedTypes.includes(file.type)) { showToast('Please upload a PDF or image
                     <div>
                       <h4 className="text-[14px] font-bold text-paper mb-1">Review Your Tenancy Agreement</h4>
                       <p className="text-[12px] text-paper/45 leading-relaxed">
-                        Read the agreement carefully before approving. Once you approve and pay into escrow, the agreement becomes binding.
+                        Read the agreement carefully before approving. Once both parties sign, the agreement is complete. Payment follows.
                       </p>
                     </div>
                   </div>

@@ -2,23 +2,33 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createAdminClient } from '../_shared/supabase.ts';
 import { logDealAction, notifyDealParties, sendEmail, corsHeaders } from '../_shared/utils.ts';
 
-async function verifySignature(rawBody: string, signature: string | null, secret: string): Promise<boolean> {
-  if (!signature) return false;
+async function verifySignature(
+  rawBody: string,
+  signature: string | null,
+  secret: string,
+): Promise<boolean> {
+  if (!signature || !/^[a-f0-9]{128}$/i.test(signature)) {
+    return false;
+  }
 
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),
     { name: 'HMAC', hash: 'SHA-512' },
     false,
-    ['sign']
+    ['verify'],
   );
 
-  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(rawBody));
-  const computedHex = Array.from(new Uint8Array(mac))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  const signatureBytes = new Uint8Array(
+    signature.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)),
+  );
 
-  return computedHex === signature;
+  return await crypto.subtle.verify(
+    'HMAC',
+    key,
+    signatureBytes,
+    new TextEncoder().encode(rawBody),
+  );
 }
 
 const jsonResponse = (payload: Record<string, unknown>, status = 200) =>
@@ -551,6 +561,127 @@ serve(async (req) => {
 
     if (body.event !== 'charge.success') {
       return new Response(JSON.stringify({ message: 'Event ignored' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
+      });
+    }
+
+
+    // Handova agreement-generation payments.
+    if (
+      body.data?.metadata?.payment_type === 'agreement_payment' &&
+      body.data?.metadata?.agreement_payment_id
+    ) {
+      const incomingReference = body.data.reference;
+      const incomingMetadata = body.data.metadata ?? {};
+
+      if (!incomingReference) {
+        throw new Error('Agreement payment webhook is missing its reference');
+      }
+
+      const verificationResponse = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(incomingReference)}`,
+        { headers: { Authorization: `Bearer ${paystackSecret}` } },
+      );
+
+      const verificationResult = await verificationResponse.json();
+      const transaction = verificationResult?.data;
+      const metadata = transaction?.metadata ?? {};
+
+      if (
+        !verificationResponse.ok ||
+        verificationResult?.status !== true ||
+        transaction?.status !== 'success'
+      ) {
+        throw new Error('Paystack could not verify the agreement payment');
+      }
+
+      const requestedAmount = Number(transaction.requested_amount);
+      const chargedAmount = Number(transaction.amount);
+      const fees = transaction.fees == null ? null : Number(transaction.fees);
+      const transactionId = Number(transaction.id);
+
+      if (
+        transaction.reference !== incomingReference ||
+        transaction.currency !== 'NGN' ||
+        metadata.payment_type !== 'agreement_payment' ||
+        metadata.agreement_payment_id !== incomingMetadata.agreement_payment_id ||
+        metadata.deal_id !== incomingMetadata.deal_id ||
+        metadata.requested_by !== incomingMetadata.requested_by ||
+        !Number.isSafeInteger(requestedAmount) ||
+        requestedAmount !== 1000000 ||
+        !Number.isSafeInteger(chargedAmount) ||
+        chargedAmount < requestedAmount ||
+        (fees !== null &&
+          (!Number.isSafeInteger(fees) ||
+            fees < 0 ||
+            chargedAmount !== requestedAmount + fees)) ||
+        !Number.isSafeInteger(transactionId) ||
+        transactionId <= 0
+      ) {
+        throw new Error('Verified agreement payment does not match its reservation');
+      }
+
+      const { data: reservedPayment, error: paymentLookupError } = await supabase
+        .from('agreement_payments')
+        .select('id,deal_id,requested_by,amount_kobo,status,provider_reference')
+        .eq('provider_reference', incomingReference)
+        .maybeSingle();
+
+      if (paymentLookupError) throw paymentLookupError;
+
+      if (
+        !reservedPayment ||
+        reservedPayment.id !== metadata.agreement_payment_id ||
+        reservedPayment.deal_id !== metadata.deal_id ||
+        reservedPayment.requested_by !== metadata.requested_by ||
+        Number(reservedPayment.amount_kobo) !== requestedAmount ||
+        reservedPayment.provider_reference !== incomingReference
+      ) {
+        throw new Error('Agreement payment reservation does not match Paystack');
+      }
+
+      if (reservedPayment.status === 'succeeded') {
+        return new Response(JSON.stringify({ message: 'Agreement payment already processed' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 200,
+        });
+      }
+
+      const { data: updatedPayment, error: updatePaymentError } = await supabase
+        .from('agreement_payments')
+        .update({
+          status: 'succeeded',
+          provider_transaction_id: transactionId,
+          paid_at: transaction.paid_at ?? new Date().toISOString(),
+          failure_reason: null,
+        })
+        .eq('id', reservedPayment.id)
+        .eq('provider_reference', incomingReference)
+        .neq('status', 'succeeded')
+        .select('id')
+        .maybeSingle();
+
+      if (updatePaymentError) throw updatePaymentError;
+
+      if (!updatedPayment) {
+        const { data: confirmedPayment, error: confirmError } = await supabase
+          .from('agreement_payments')
+          .select('status,provider_transaction_id')
+          .eq('id', reservedPayment.id)
+          .maybeSingle();
+
+        if (confirmError) throw confirmError;
+
+        if (
+          confirmedPayment?.status !== 'succeeded' ||
+          Number(confirmedPayment.provider_transaction_id) !== transactionId
+        ) {
+          throw new Error('Agreement payment could not be confirmed in the ledger');
+        }
+      }
+
+      return new Response(JSON.stringify({ message: 'Agreement payment verified' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
       });
