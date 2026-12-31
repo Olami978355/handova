@@ -234,7 +234,18 @@ export default function MyLegalRequestsPage() {
         );
         if (rpcError) throw rpcError;
 
-        setNotice('Proposal accepted. Your legal engagement has been created.');
+        const { data: payment, error: paymentError } = await supabase.functions.invoke(
+          'initialize-legal-service-payment',
+          { body: { offer_id: selectedOffer.id } }
+        );
+
+        if (paymentError) throw paymentError;
+        if (!payment?.authorization_url) {
+          throw new Error(payment?.error || 'Could not initialize payment.');
+        }
+
+        window.location.assign(payment.authorization_url);
+        return;
       } else {
         const reason = declineReason.trim() || null;
         const { error: rpcError } = await supabase.rpc(

@@ -594,7 +594,114 @@ serve(async (req) => {
     }
 
 
-    // Lawyer review and consultation payments are confirmed only by
+    // Verify proposal-based legal-service payments before activating engagements.
+   if (body.data?.metadata?.payment_type === 'legal_service') {
+     const incomingReference = body.data?.reference;
+     if (!incomingReference) throw new Error('Legal-service reference missing');
+
+     const verificationResponse = await fetch(
+       `https://api.paystack.co/transaction/verify/${encodeURIComponent(incomingReference)}`,
+       { headers: { Authorization: `Bearer ${paystackSecret}` } },
+     );
+     const verificationResult = await verificationResponse.json();
+     const transaction = verificationResult?.data;
+     const metadata = transaction?.metadata ?? {};
+
+     if (!verificationResponse.ok || verificationResult?.status !== true ||
+         transaction?.status !== 'success' ||
+         transaction?.reference !== incomingReference ||
+         transaction?.currency !== 'NGN') {
+       throw new Error('Paystack legal-service payment verification failed');
+     }
+
+     const { data: payment, error: paymentError } = await supabase
+       .from('legal_service_payments')
+       .select('id, offer_id, engagement_id, client_id, lawyer_id, lawyer_fee_ngn, platform_fee_ngn, processing_fee_ngn, amount_kobo, subaccount_code, status')
+       .eq('paystack_reference', incomingReference)
+       .maybeSingle();
+
+     if (paymentError) throw paymentError;
+     if (!payment) throw new Error('Legal-service payment record not found');
+
+     if (metadata.payment_id !== payment.id ||
+         metadata.offer_id !== payment.offer_id ||
+         metadata.engagement_id !== payment.engagement_id ||
+         metadata.client_id !== payment.client_id ||
+         metadata.lawyer_id !== payment.lawyer_id) {
+       throw new Error('Legal-service payment metadata mismatch');
+     }
+
+     if (payment.status === 'successful') {
+       return jsonResponse({ success: true, already_processed: true });
+     }
+
+     const amount = Number(transaction.amount);
+     const transactionId = Number(transaction.id);
+     const subaccount = typeof transaction.subaccount === 'object'
+       ? transaction.subaccount?.subaccount_code
+       : transaction.subaccount;
+     const split = transaction.fees_split ?? {};
+     const splitSubaccount = Number(split.subaccount);
+     const splitIntegration = Number(split.integration);
+     const splitPaystack = Number(split.paystack);
+     const paystackFee = Number(transaction.fees);
+     const expectedLawyer = Math.round(Number(payment.lawyer_fee_ngn) * 100);
+     const expectedPlatform = Math.round(Number(payment.platform_fee_ngn) * 100);
+     const expectedProcessing = Math.round(Number(payment.processing_fee_ngn) * 100);
+
+     if (amount !== Number(payment.amount_kobo) ||
+         !Number.isSafeInteger(transactionId) ||
+         subaccount !== payment.subaccount_code ||
+         splitSubaccount !== expectedLawyer ||
+         splitIntegration !== expectedPlatform ||
+         splitPaystack !== expectedProcessing ||
+         paystackFee !== expectedProcessing ||
+         splitSubaccount + splitIntegration + splitPaystack !== amount) {
+       throw new Error('Legal-service payment split verification failed');
+     }
+
+     const { data: completed, error: completionError } = await supabase.rpc(
+       'complete_legal_service_payment',
+       {
+         p_reference: incomingReference,
+         p_transaction_id: transactionId,
+         p_subaccount_code: subaccount,
+         p_split_subaccount_kobo: splitSubaccount,
+         p_split_integration_kobo: splitIntegration,
+         p_split_paystack_kobo: splitPaystack,
+         p_paystack_fee_kobo: paystackFee,
+         p_processing_fee_kobo: expectedProcessing,
+       },
+     );
+
+     if (completionError) throw completionError;
+     if (!completed) throw new Error('Legal engagement activation failed');
+
+     await supabase.from('notifications').insert([
+       {
+         user_id: payment.client_id,
+         title: 'Legal service payment confirmed',
+         body: 'Your payment has been confirmed. Your legal engagement is now active.',
+         type: 'payment_received',
+         link: `/legal/engagement/${payment.engagement_id}`,
+       },
+       {
+         user_id: payment.lawyer_id,
+         title: 'New paid legal engagement',
+         body: 'The client has paid for your proposal. Your engagement is now active.',
+         type: 'legal_service_paid',
+         link: `/legal/engagement/${payment.engagement_id}`,
+       },
+     ]);
+
+     return jsonResponse({
+       success: true,
+       legal_service_payment: true,
+       engagement_id: payment.engagement_id,
+     });
+   }
+
+   // Lawyer review and consultation payments are confirmed only by
     // verifying the transaction directly with Paystack.
     if (body.data?.metadata?.payment_type === 'lawyer_review') {
       const incomingReference = body.data?.reference;
@@ -707,16 +814,10 @@ serve(async (req) => {
         throw new Error(`Lawyer booking cannot be paid in its current status: ${booking.status}`);
       }
 
-      const paidAt = transaction.paid_at || new Date().toISOString();
-      const responseDeadline = new Date(
-        new Date(paidAt).getTime() + 48 * 60 * 60 * 1000,
-      ).toISOString();
-
       const { data: updatedBooking, error: updateError } = await supabase
         .from('lawyer_review_bookings')
         .update({
           status: 'paid',
-          response_deadline: responseDeadline,
           updated_at: new Date().toISOString(),
         })
         .eq('id', booking.id)
@@ -750,7 +851,7 @@ serve(async (req) => {
           title: booking.booking_type === 'consultation'
             ? 'New Consultation Request'
             : 'New Agreement Review Request',
-          body: 'A paid request has been assigned to you. Please respond within 48 hours.',
+          body: 'A paid request has been assigned to you. Please review the request and contact the client through Handova to agree on the next steps.',
           type: booking.booking_type === 'consultation'
             ? 'lawyer_consultation_requested'
             : 'lawyer_review_requested',
