@@ -1,5 +1,5 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import { createAdminClient, getServiceRoleKey } from '../_shared/supabase.ts';
+import { createAdminClient } from '../_shared/supabase.ts';
 import { corsHeaders } from '../_shared/utils.ts';
 
 serve(async (req) => {
@@ -7,15 +7,11 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  // The existing pg_cron job sends the service-role key as a Bearer token.
-  // Compare it server-side; never accept a caller-supplied secret or user JWT.
-  const authorization = req.headers.get('Authorization');
-  const serviceRoleKey = getServiceRoleKey();
+  // Match the existing production pg_cron job's x-cron-secret header.
+  const cronSecret = Deno.env.get('CRON_SECRET');
+  const suppliedSecret = req.headers.get('x-cron-secret');
 
-  if (
-    !serviceRoleKey ||
-    authorization !== `Bearer ${serviceRoleKey}`
-  ) {
+  if (!cronSecret || !suppliedSecret || suppliedSecret !== cronSecret) {
     return new Response(JSON.stringify({ error: 'Not allowed' }), {
       status: 403,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

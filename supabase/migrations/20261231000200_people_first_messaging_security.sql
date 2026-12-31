@@ -75,14 +75,21 @@ BEGIN
     END IF;
   END IF;
 
-  -- Only conversation participants may change per-user visibility.
-  IF NEW.deleted_for IS DISTINCT FROM OLD.deleted_for
-     AND NOT EXISTS (
-       SELECT 1 FROM public.conversations c
-       WHERE c.id = OLD.conversation_id
-         AND auth.uid() = ANY(c.participant_ids)
-     ) THEN
-    RAISE EXCEPTION 'Only conversation participants can change message visibility';
+  -- A participant may change only their own message visibility entry.
+  IF NEW.deleted_for IS DISTINCT FROM OLD.deleted_for THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.conversations c
+      WHERE c.id = OLD.conversation_id
+        AND auth.uid() = ANY(c.participant_ids)
+    ) THEN
+      RAISE EXCEPTION 'Only conversation participants can change message visibility';
+    END IF;
+
+    IF array_remove(NEW.deleted_for, auth.uid()::text)
+       IS DISTINCT FROM
+       array_remove(OLD.deleted_for, auth.uid()::text) THEN
+      RAISE EXCEPTION 'You can only change your own message visibility';
+    END IF;
   END IF;
 
   IF NEW.deleted_for_everyone IS DISTINCT FROM OLD.deleted_for_everyone
