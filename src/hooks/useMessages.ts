@@ -3,7 +3,7 @@ import { supabase, requireValidSession  } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Message, CustomDealOffer } from '../types';
 
-export const useMessages = (conversationId?: string) => {
+export const useMessages = (conversationId?: string, propertyId?: string) => {
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -24,7 +24,7 @@ export const useMessages = (conversationId?: string) => {
     try {
       const { data: rawMessages, error } = await supabase
         .from('messages')
-        .select('id, conversation_id, sender_id, content, message_type, custom_deal_offer_id, read, created_at, edited_at, deleted_for_everyone, deleted_for, quoted_message_id, media_url, media_type')
+        .select('id, conversation_id, sender_id, content, message_type, custom_deal_offer_id, read, created_at, edited_at, deleted_for_everyone, deleted_for, quoted_message_id, media_url, media_type, property_id')
         .eq('conversation_id', conversationId)
         .order('created_at', { ascending: true });
 
@@ -140,15 +140,17 @@ export const useMessages = (conversationId?: string) => {
     };
   }, [conversationId, user?.id]);
 
-  const sendMessage = async (content: string, quotedMessageId?: string): Promise<void> => {
-    if (!conversationId || !user || !content.trim() || sending) return;
+  const sendMessage = async (content: string, quotedMessageId?: string, targetConversationId?: string): Promise<void> => {
+    const activeConversationId = targetConversationId || conversationId;
+    if (!activeConversationId || !user || !content.trim() || sending) return;
     setSending(true);
     setSendError(null);
     const tempId = 'temp-' + Date.now();
     const quotedMsg = quotedMessageId ? messages.find(m => m.id === quotedMessageId) : undefined;
     const optimistic: Message = {
       id: tempId,
-      conversation_id: conversationId,
+      conversation_id: activeConversationId,
+      property_id: propertyId || null,
       sender_id: user.id,
       content: content.trim(),
       message_type: 'text',
@@ -173,13 +175,14 @@ export const useMessages = (conversationId?: string) => {
       const { data: sent, error: insertError } = await supabase
         .from('messages')
         .insert({
-          conversation_id: conversationId,
+          conversation_id: activeConversationId,
+          property_id: propertyId || null,
           sender_id: user.id,
           content: content.trim(),
           message_type: 'text',
           quoted_message_id: quotedMessageId || null,
         })
-        .select('id, conversation_id, sender_id, content, message_type, custom_deal_offer_id, read, created_at, edited_at, deleted_for_everyone, deleted_for, quoted_message_id, media_url, media_type')
+        .select('id, conversation_id, sender_id, content, message_type, custom_deal_offer_id, read, created_at, edited_at, deleted_for_everyone, deleted_for, quoted_message_id, media_url, media_type, property_id')
         .single();
       if (insertError) throw new Error(insertError.message);
       const { data: senderProfile } = await supabase
@@ -191,7 +194,7 @@ export const useMessages = (conversationId?: string) => {
       await supabase
         .from('conversations')
         .update({ last_message: content.trim(), last_message_at: new Date().toISOString() })
-        .eq('id', conversationId);
+        .eq('id', activeConversationId);
 
       // Notify the other participant — this was previously missing entirely,
       // meaning recipients never got alerted about new messages.
@@ -199,7 +202,7 @@ export const useMessages = (conversationId?: string) => {
         const { data: conv } = await supabase
           .from('conversations')
           .select('participant_ids')
-          .eq('id', conversationId)
+          .eq('id', activeConversationId)
           .single();
         const recipientId = conv?.participant_ids?.find((id: string) => id !== user.id);
         if (recipientId) {
@@ -208,7 +211,7 @@ export const useMessages = (conversationId?: string) => {
               user_ids: [recipientId],
               title: 'New Message',
               body: content.trim().slice(0, 100),
-              link: `/messages?id=${conversationId}`,
+              link: `/messages?id=${activeConversationId}${propertyId ? `&property=${propertyId}` : ''}`,
               type: 'new_message',
             },
           });
@@ -252,11 +255,12 @@ export const useMessages = (conversationId?: string) => {
           conversation_id: conversationId,
           sender_id: user.id,
           content: fallbackContent,
+          property_id: propertyId || null,
           message_type: mediaType,
           media_url: signedUrlData.signedUrl,
           media_type: mediaType,
         })
-        .select('id, conversation_id, sender_id, content, message_type, custom_deal_offer_id, read, created_at, edited_at, deleted_for_everyone, deleted_for, quoted_message_id, media_url, media_type')
+        .select('id, conversation_id, sender_id, content, message_type, custom_deal_offer_id, read, created_at, edited_at, deleted_for_everyone, deleted_for, quoted_message_id, media_url, media_type, property_id')
         .single();
       if (insertError) throw new Error(insertError.message);
 
@@ -341,6 +345,7 @@ export const useMessages = (conversationId?: string) => {
           conversation_id: conversationId,
           sender_id: user.id,
           content,
+          property_id: offer.propertyId,
           message_type: 'custom_deal_offer',
           custom_deal_offer_id: dealOffer.id,
         });

@@ -26,7 +26,7 @@ export default function HowItWorks() {
               { n: '01', t: 'Find a verified listing', d: 'Browse with filters, a verified-only toggle, or a saved search that alerts you when a match goes live.' },
               { n: '02', t: 'Connect directly', d: 'Message the landlord or agent through the platform, no back-channel required.' },
               { n: '03', t: 'Sign the tenancy agreement', d: 'Every deal includes a binding agreement before any money moves. No exceptions.' },
-              { n: '04', t: 'Pay and move in', d: 'Payment is secured through the platform and released on confirmed move-in.' },
+              { n: '04', t: 'Pay and move in', d: 'Complete the agreed payment through the supported platform flow and keep your transaction record.' },
             ].map((step) => (
               <li key={step.n} className="flex gap-5">
                 <span className="font-sans text-gold/50 text-sm tabular-nums pt-1">{step.n}</span>

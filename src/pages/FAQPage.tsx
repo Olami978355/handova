@@ -10,11 +10,11 @@ const faqs = [
     questions: [
       {
         q: 'What is Handova?',
-        a: 'Handova is an escrow-protected real estate marketplace that connects tenants with landlords and agents who have completed Handova\'s internal identity review. We hold your rent payment securely until you confirm you have successfully moved in — protecting you from scams and property fraud.'
+        a: 'Handova is a real estate marketplace connecting tenants, landlords, and agents. It provides listing tools, internal identity review, property communication, documented agreements, and supported payment processing.'
       },
       {
         q: 'How is Handova different from other property sites?',
-        a: 'Unlike other listing sites that simply show properties, Handova provides end-to-end transaction protection. Every payment goes through our escrow system, landlords and agents submit their NIN and one supporting government-issued ID for internal review. Inspection fees are paid directly to agents and are non-refundable, so review the terms before paying.'
+        a: 'Handova combines property listings with communication, identity review, agreements, and supported payment flows. Handova does not hold property transaction funds pending move-in. Inspection fees are non-refundable once paid, so review the terms before booking.'
       },
       {
         q: 'Is Handova available across all Nigerian states?',
@@ -22,7 +22,7 @@ const faqs = [
       },
       {
         q: 'Is it free to sign up?',
-        a: 'Yes, creating an account on Handova is completely free for tenants, landlords, and agents. We only charge fees when a transaction takes place — a 2% platform fee on escrow payments.'
+        a: 'Yes, creating an account is free. For independent-agent listings, a 2% Handova platform fee applies to qualifying property transactions and is paid by the tenant in addition to the agreed property amount. Company listings are exempt from this transaction fee.'
       },
     ]
   },
@@ -94,7 +94,7 @@ const faqs = [
     questions: [
       {
         q: 'Is my money safe with Handova?',
-        a: 'Yes. All payments are processed by Paystack, a CBN-licensed payment company. Funds are held in a secure escrow account and are never accessible to the landlord until you confirm your move-in. We use bank-grade encryption and security practices.'
+        a: 'Payments made through supported Handova payment flows are processed by Paystack. Depending on the transaction, payment settlement may be split between the relevant recipient and Handova. Handova does not hold property funds until move-in. Always review the payment details and keep your transaction records.'
       },
       {
         q: 'What if I suspect a listing is fraudulent?',
@@ -106,7 +106,7 @@ const faqs = [
       },
       {
         q: 'What if someone asks me to pay outside Handova?',
-        a: "Don't do it — payments made outside the platform aren't covered by escrow protection, and we can't help if something goes wrong. Use the Report option in your conversation to flag it to our team."
+        a: "Be cautious with payments arranged outside Handova. We cannot verify or reconcile those payments, so use Handova's supported payment flow."
       },
     ]
   },

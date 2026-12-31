@@ -41,6 +41,7 @@ export default function LegalServiceRequestPage() {
   const [conversationWarning, setConversationWarning] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [requestId, setRequestId] = useState('');
+  const [conversationId, setConversationId] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -162,14 +163,16 @@ export default function LegalServiceRequestPage() {
       setRequestId(data.id);
       setSubmitted(true);
 
-      const { error: conversationError } = await supabase.rpc(
+      const { data: linkedConversationId, error: conversationError } = await supabase.rpc(
         'create_legal_service_conversation',
         { p_request_id: data.id }
       );
 
-      if (conversationError) {
+      if (conversationError || !linkedConversationId) {
         console.error('Legal request saved, but conversation creation failed:', conversationError);
         setConversationWarning(true);
+      } else {
+        setConversationId(linkedConversationId);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to submit your legal request. Please try again.');
@@ -229,10 +232,10 @@ export default function LegalServiceRequestPage() {
           )}
           <div className="mt-7 flex flex-wrap gap-3">
             <button
-              onClick={() => navigate('/messages')}
+              onClick={() => navigate(conversationId ? `/messages?id=${conversationId}` : '/messages')}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700"
             >
-              Open messages <ArrowRight className="h-4 w-4" />
+              {conversationId ? 'Open conversation' : 'Open messages'} <ArrowRight className="h-4 w-4" />
             </button>
             <Link to="/lawyers" className="inline-flex items-center rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
               Lawyer directory

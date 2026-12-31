@@ -177,9 +177,8 @@ serve(async (req) => {
           currency: 'NGN',
           reference,
           callback_url: `${(
-            req.headers.get('origin') ||
             Deno.env.get('SITE_URL') ||
-            'https://rent-easy-ruby.vercel.app'
+            'https://handova.ng'
           ).replace(/\/+$/, '')}/deals/${dealId}?agreement_payment=return`,
           metadata: {
             payment_type: 'agreement_payment',

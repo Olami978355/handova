@@ -31,7 +31,7 @@ export const ReceiptCard = React.forwardRef<HTMLDivElement, { deal: any }>(
             Hand<span style={{ color: '#D4AF37' }}>ova</span>
           </p>
           <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.4)', margin: 0, fontWeight: '600' }}>
-            Escrow Verified
+            Handova Transaction Record
           </p>
         </div>
 
@@ -49,7 +49,7 @@ export const ReceiptCard = React.forwardRef<HTMLDivElement, { deal: any }>(
 
         <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '16px', padding: '36px', marginBottom: '36px' }}>
           <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.35)', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '1.5px', fontWeight: '700' }}>
-            Amount Held in Escrow
+            Deal Amount
           </p>
           <p style={{ fontSize: '52px', fontWeight: '800', color: '#D4AF37', margin: 0, letterSpacing: '-1px' }}>
             {formatNaira(deal.amount)}

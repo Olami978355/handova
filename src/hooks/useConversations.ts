@@ -108,33 +108,29 @@ export const useConversations = () => {
   }, [user?.id]);
 
   const findOrCreateConversation = async (
-    propertyId: string,
-    tenantId: string,
-    landlordId: string
+    otherUserOrPropertyId: string,
+    tenantId?: string,
+    landlordId?: string
   ): Promise<string> => {
     if (!user) throw new Error('Not authenticated');
 
-    const { data: existing } = await supabase
-      .from('conversations')
-      .select('id')
-      .eq('property_id', propertyId)
-      .contains('participant_ids', [tenantId, landlordId])
-      .maybeSingle();
+    // Supports both direct chats and existing property-page callers.
+    const otherUserId = landlordId && tenantId
+      ? (tenantId === user.id ? landlordId : tenantId)
+      : otherUserOrPropertyId;
 
-    if (existing) return existing.id;
+    if (!otherUserId || otherUserId === user.id) {
+      throw new Error('A valid other participant is required.');
+    }
 
-    const { data: created, error } = await supabase
-      .from('conversations')
-      .insert({
-        property_id: propertyId,
-        participant_ids: [tenantId, landlordId],
-        last_message_at: new Date().toISOString(),
-      })
-      .select()
-      .single();
+    const { data, error } = await supabase.rpc(
+      'find_or_create_direct_conversation',
+      { p_other_user_id: otherUserId }
+    );
 
-    if (error) throw error;
-    return created.id;
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error('Could not create conversation.');
+    return data as string;
   };
 
   return {

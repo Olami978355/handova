@@ -129,7 +129,7 @@ export default function Login() {
             are waiting.
           </h2>
           <p className="text-[14px] text-paper/50 leading-relaxed max-w-xs">
-            Manage your listings, track escrow payments,
+            Manage your listings, track transaction payments,
             and communicate with tenants, all in one place.
           </p>
 

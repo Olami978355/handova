@@ -11,7 +11,7 @@ export default function AboutPage() {
       <div className="max-w-4xl mx-auto px-5 text-center mb-20">
         <div className="text-[11px] font-bold text-gold uppercase tracking-widest mb-4">About Us</div>
         <h1 className="text-[36px] lg:text-[48px] font-black text-paper leading-tight mb-6">
-          Nigeria's first escrow-protected<br />
+          A smarter way to navigate<br />
           <span className="text-gold">real estate marketplace</span>
         </h1>
         <p className="text-[16px] text-paper/50 leading-relaxed max-w-2xl mx-auto">
@@ -56,7 +56,7 @@ export default function AboutPage() {
             {
               emoji: '💸',
               problem: 'Money lost to scams',
-              solution: 'Rent is held in escrow and only released after you confirm you have moved in successfully.',
+              solution: 'Use supported payment flows, clear transaction records, and documented agreements when proceeding with a property deal.',
             },
             {
               emoji: '🏚️',
@@ -91,15 +91,15 @@ export default function AboutPage() {
             {
               step: '02',
               icon: Shield,
-              title: 'Pay into Escrow',
-              desc: 'Once you find the right property, pay your rent securely into our escrow. Your money is protected until you move in.',
+              title: 'Make Your Payment',
+              desc: 'Once the terms are agreed and the required agreement is in place, use the supported payment flow and review the payment details before proceeding.',
               color: '#D4AF37',
             },
             {
               step: '03',
               icon: Key,
-              title: 'Move In Safely',
-              desc: 'Move in, confirm on the app, and funds are released to your landlord. Simple, safe, and stress-free.',
+              title: 'Keep Track of Your Deal',
+              desc: 'Keep your agreement and transaction details accessible on Handova as you complete the property deal.',
               color: '#D4AF37',
             },
           ].map(({ step, icon: Icon, title, desc, color }) => (
@@ -125,9 +125,9 @@ export default function AboutPage() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {[
-            { icon: Shield, title: 'Security First', desc: 'Every transaction on Handova is protected by our escrow system. Your money never touches the landlord\'s hands until you are satisfied.' },
+            { icon: Shield, title: 'Security First', desc: 'We provide supported payment processing and transaction records. Payments to property owners are handled through the applicable payment settlement arrangements.' },
             { icon: CheckCircle, title: 'Identity-Reviewed Listings', desc: 'Landlords and agents submit a NIN document and one supporting government-issued ID for internal review before listing. No anonymous listings.' },
-            { icon: Users, title: 'Community Trust', desc: 'We build trust between strangers. A tenant from Imo state can safely rent from a landlord in Lagos without ever worrying about being scammed.' },
+            { icon: Users, title: 'Community Trust', desc: 'We help tenants, landlords, and agents build more transparent property relationships through identity review, documented agreements, and platform tools.' },
             { icon: Heart, title: 'Built for Nigerians', desc: 'We understand the Nigerian market — from agency fees to inspection wahala. We built Handova to solve real Nigerian problems with real solutions.' },
           ].map(({ icon: Icon, title, desc }) => (
             <div key={title} className="bg-ink border border-white/6 rounded-2xl p-6 flex gap-4">

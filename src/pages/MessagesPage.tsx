@@ -82,7 +82,15 @@ export default function MessagesPage() {
 
   const handleSelect = (conv: Conversation) => {
     setSelectedConversation(conv);
-    setSearchParams({ id: conv.id });
+    const propertyContext =
+      conv.id === conversationId
+        ? urlPropertyId
+        : conv.property_id || undefined;
+
+    setSearchParams({
+      id: conv.id,
+      ...(propertyContext ? { property: propertyContext } : {}),
+    });
   };
 
   const handleBack = () => {
@@ -132,7 +140,7 @@ const chatWindowProps = {
     >
       {isMobile ? (
         <div className="flex-1 flex flex-col w-full h-full">
-          {conversationId ? (
+          {(conversationId || urlRecipientId) ? (
             <div className="flex-1 flex flex-col h-full">
               {/* Mobile chat header */}
               <div className="px-4 py-3 bg-ink border-b border-white/5 flex items-center gap-3 flex-shrink-0">
@@ -147,7 +155,7 @@ const chatWindowProps = {
                     <Link to={selectedConversation?.participants?.[0]?.username ? `/u/${selectedConversation.participants[0].username}` : '#'} onClick={(e) => { if (!selectedConversation?.participants?.[0]?.username) e.preventDefault(); }} className="truncate hover:underline">{selectedConversation?.participants?.[0]?.full_name || 'Chat'}</Link>
                   </h3>
                   <p className="text-[11px] text-gold font-medium truncate">
-                    {selectedConversation?.legal_service_requests?.title || selectedConversation?.properties?.title || (selectedConversation?.legal_request_id ? 'Legal service' : 'Property')}
+                    {selectedConversation?.legal_service_requests?.title || selectedConversation?.properties?.title || (selectedConversation?.legal_request_id ? 'Legal service' : 'Direct conversation')}
                   </p>
                 </div>
                 {selectedConversation?.participants?.[0]?.phone && (
@@ -211,7 +219,7 @@ const chatWindowProps = {
 
           {/* Right panel */}
           <div className="flex-1 flex flex-col bg-ink border border-white/6 rounded-2xl overflow-hidden">
-            {conversationId ? (
+            {(conversationId || urlRecipientId) ? (
               <>
                 {/* Desktop chat header */}
                 <div className="px-5 py-3.5 border-b border-white/5 flex items-center gap-3 flex-shrink-0">
@@ -223,7 +231,7 @@ const chatWindowProps = {
                       <Link to={selectedConversation?.participants?.[0]?.username ? `/u/${selectedConversation.participants[0].username}` : '#'} onClick={(e) => { if (!selectedConversation?.participants?.[0]?.username) e.preventDefault(); }} className="truncate hover:underline">{selectedConversation?.participants?.[0]?.full_name || 'Chat'}</Link>
                     </h3>
                     <p className="text-[11px] text-gold font-medium truncate">
-                      {selectedConversation?.legal_service_requests?.title || selectedConversation?.properties?.title || (selectedConversation?.legal_request_id ? 'Legal service' : 'Property')}
+                      {selectedConversation?.legal_service_requests?.title || selectedConversation?.properties?.title || (selectedConversation?.legal_request_id ? 'Legal service' : 'Direct conversation')}
                     </p>
                   </div>
                   {selectedConversation?.participants?.[0]?.phone && (

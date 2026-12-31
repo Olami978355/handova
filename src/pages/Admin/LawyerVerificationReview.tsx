@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { Scale, CheckCircle2, Loader2, FileText, ExternalLink } from 'lucide-react';
 import { supabase, requireValidSession } from '../../lib/supabase';
+import LawyerPayoutAccountReview from './LawyerPayoutAccountReview';
 
 const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 
@@ -17,6 +19,7 @@ interface LawyerVerificationRow {
 }
 
 export default function LawyerVerificationReview() {
+  const { profile } = useAuth();
   const [requests, setRequests] = useState<LawyerVerificationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -123,24 +126,32 @@ export default function LawyerVerificationReview() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20" style={font}>
-        <Loader2 className="w-6 h-6 text-gold animate-spin" />
+      <div className="space-y-6" style={font}>
+        {profile?.role === 'admin' && <LawyerPayoutAccountReview />}
+        <div className="flex items-center justify-center py-10">
+          <Loader2 className="w-6 h-6 text-gold animate-spin" />
+        </div>
       </div>
     );
   }
 
   if (requests.length === 0) {
     return (
-      <div className="text-center py-20 bg-slate/20 border border-white/6 rounded-2xl" style={font}>
-        <Scale className="w-10 h-10 text-paper/15 mx-auto mb-4" />
-        <h3 className="text-[16px] font-bold text-paper mb-2">No pending lawyer applications</h3>
-        <p className="text-[12px] text-paper/35">Lawyer verification requests will appear here.</p>
+      <div className="space-y-6" style={font}>
+        {profile?.role === 'admin' && <LawyerPayoutAccountReview />}
+        <div className="text-center py-10 bg-slate/20 border border-white/6 rounded-2xl">
+          <Scale className="w-10 h-10 text-paper/15 mx-auto mb-4" />
+          <h3 className="text-[16px] font-bold text-paper mb-2">No pending lawyer applications</h3>
+          <p className="text-[12px] text-paper/35">Lawyer verification requests will appear here.</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4" style={font}>
+    <div className="space-y-6" style={font}>
+      {profile?.role === 'admin' && <LawyerPayoutAccountReview />}
+      <div className="space-y-4">
       {requests.map((req) => (
         <div key={req.id} className="bg-slate/20 border border-white/6 rounded-2xl p-5">
           <div className="flex items-center gap-3 mb-4">
@@ -206,6 +217,7 @@ export default function LawyerVerificationReview() {
         </div>
       ))}
 
+      </div>
       {rejectModalFor && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-slate/20 border border-white/10 rounded-2xl p-6 max-w-sm w-full" style={font}>

@@ -118,7 +118,7 @@ async function handleRefundEvent(body: any, supabase: ReturnType<typeof createAd
   if (!deal) {
     const { data: booking, error: bookingError } = await supabase
       .from('lawyer_review_bookings')
-      .select('id, deal_id, requested_by, status')
+      .select('id, deal_id, booking_type, requested_by, status, refund_status')
       .eq('paystack_reference', reference)
       .maybeSingle();
 
@@ -132,20 +132,32 @@ async function handleRefundEvent(body: any, supabase: ReturnType<typeof createAd
         return jsonResponse({ message: 'Lawyer refund already processed' });
       }
 
-      const { error: updateError } = await supabase
+      const { data: completed, error: updateError } = await supabase
         .from('lawyer_review_bookings')
-        .update({ status: 'refunded', updated_at: new Date().toISOString() })
+        .update({
+          status: 'refunded',
+          refund_status: 'completed',
+          refund_failure_reason: null,
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', booking.id)
-        .neq('status', 'refunded');
+        .neq('refund_status', 'completed')
+        .select('id')
+        .maybeSingle();
 
       if (updateError) throw updateError;
+      if (!completed) {
+        return jsonResponse({ message: 'Lawyer refund already processed' });
+      }
 
       const { error: notificationError } = await supabase.from('notifications').insert({
         user_id: booking.requested_by,
         title: 'Lawyer Review Refund Processed',
         body: 'Paystack has processed your lawyer review fee refund. It may take up to 10 business days to appear in your account.',
         type: 'refund_processed',
-        link: '/deals/' + booking.deal_id,
+        link: booking.booking_type === 'consultation'
+          ? '/dashboard'
+          : '/deals/' + booking.deal_id,
       });
 
       if (notificationError) throw notificationError;
@@ -153,12 +165,27 @@ async function handleRefundEvent(body: any, supabase: ReturnType<typeof createAd
     }
 
     if (body.event === 'refund.failed' || body.event === 'refund.needs-attention') {
+      const reason = String(body.data?.reason || body.event).slice(0, 1000);
+      const { error: updateError } = await supabase
+        .from('lawyer_review_bookings')
+        .update({
+          refund_status: 'failed',
+          refund_failure_reason: reason,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', booking.id)
+        .neq('refund_status', 'completed');
+
+      if (updateError) throw updateError;
+
       const { error: notificationError } = await supabase.from('notifications').insert({
         user_id: booking.requested_by,
         title: 'Lawyer Review Refund Needs Attention',
         body: 'Paystack could not complete your lawyer review fee refund yet. Handova is checking the issue.',
         type: 'refund_attention',
-        link: '/deals/' + booking.deal_id,
+        link: booking.booking_type === 'consultation'
+          ? '/dashboard'
+          : '/deals/' + booking.deal_id,
       });
 
       if (notificationError) throw notificationError;
@@ -566,6 +593,192 @@ serve(async (req) => {
       });
     }
 
+
+    // Lawyer review and consultation payments are confirmed only by
+    // verifying the transaction directly with Paystack.
+    if (body.data?.metadata?.payment_type === 'lawyer_review') {
+      const incomingReference = body.data?.reference;
+      if (!incomingReference || typeof incomingReference !== 'string') {
+        throw new Error('Lawyer payment webhook is missing its reference');
+      }
+
+      const verificationResponse = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(incomingReference)}`,
+        { headers: { Authorization: `Bearer ${paystackSecret}` } },
+      );
+      const verificationResult = await verificationResponse.json();
+      const transaction = verificationResult?.data;
+      const metadata = transaction?.metadata ?? {};
+
+      if (
+        !verificationResponse.ok ||
+        verificationResult?.status !== true ||
+        transaction?.status !== 'success' ||
+        transaction?.reference !== incomingReference ||
+        transaction?.currency !== 'NGN'
+      ) {
+        throw new Error('Paystack could not verify the lawyer payment');
+      }
+
+      const { data: booking, error: bookingError } = await supabase
+        .from('lawyer_review_bookings')
+        .select('id, deal_id, booking_type, requested_by, lawyer_id, platform_fee, lawyer_fee, status')
+        .eq('paystack_reference', incomingReference)
+        .maybeSingle();
+
+      if (bookingError) throw bookingError;
+      if (!booking) throw new Error('No lawyer booking matches this payment reference');
+
+      if (
+        metadata.booking_id !== booking.id ||
+        metadata.requested_by !== booking.requested_by ||
+        metadata.lawyer_id !== booking.lawyer_id ||
+        metadata.booking_type !== booking.booking_type ||
+        (metadata.deal_id ?? null) !== (booking.deal_id ?? null)
+      ) {
+        throw new Error('Lawyer payment metadata does not match the saved booking');
+      }
+
+      const expectedAmountKobo = Math.round(
+        (Number(booking.platform_fee) + Number(booking.lawyer_fee)) * 100,
+      );
+
+      if (
+        !Number.isSafeInteger(expectedAmountKobo) ||
+        expectedAmountKobo <= 0 ||
+        Number(transaction.amount) !== expectedAmountKobo
+      ) {
+        throw new Error('Lawyer payment amount does not match the booking');
+      }
+
+      // Verify the actual Paystack split. Metadata and total amount alone
+      // are not sufficient: the approved lawyer subaccount must receive the
+      // lawyer fee and Handova must receive the fixed platform fee.
+      const { data: approvedPayout, error: payoutLookupError } = await supabase
+        .from('lawyer_payout_accounts')
+        .select('paystack_subaccount_code')
+        .eq('lawyer_id', booking.lawyer_id)
+        .eq('verification_status', 'approved')
+        .maybeSingle();
+
+      if (payoutLookupError) throw payoutLookupError;
+      if (!approvedPayout?.paystack_subaccount_code) {
+        throw new Error('Lawyer has no approved payout subaccount for this payment');
+      }
+
+      const actualSubaccountCode =
+        typeof transaction.subaccount === 'object'
+          ? transaction.subaccount?.subaccount_code
+          : transaction.subaccount;
+
+      const split = transaction.fees_split ?? {};
+      const splitSubaccountKobo = Number(split.subaccount);
+      const splitIntegrationKobo = Number(split.integration);
+      const splitPaystackKobo = Number(split.paystack);
+      const expectedLawyerKobo = Math.round(Number(booking.lawyer_fee) * 100);
+      const expectedPlatformKobo = Math.round(Number(booking.platform_fee) * 100);
+
+      if (
+        actualSubaccountCode !== approvedPayout.paystack_subaccount_code ||
+        !Number.isSafeInteger(splitSubaccountKobo) ||
+        !Number.isSafeInteger(splitIntegrationKobo) ||
+        !Number.isSafeInteger(splitPaystackKobo) ||
+        splitSubaccountKobo !== expectedLawyerKobo ||
+        splitIntegrationKobo + splitPaystackKobo !== expectedPlatformKobo ||
+        splitPaystackKobo !== Number(transaction.fees) ||
+        splitSubaccountKobo + splitIntegrationKobo + splitPaystackKobo !== expectedAmountKobo
+      ) {
+        console.error('Lawyer Paystack split mismatch:', {
+          bookingId: booking.id,
+          actualSubaccountCode,
+          expectedSubaccountCode: approvedPayout.paystack_subaccount_code,
+          split,
+          transactionFees: transaction.fees,
+          expectedAmountKobo,
+        });
+        throw new Error('Paystack lawyer payment split does not match the approved booking');
+      }
+
+      if (booking.status === 'paid' || booking.status === 'verdict_submitted') {
+        return jsonResponse({ success: true, lawyer_payment: true, already_processed: true });
+      }
+
+      if (booking.status !== 'pending_payment') {
+        throw new Error(`Lawyer booking cannot be paid in its current status: ${booking.status}`);
+      }
+
+      const paidAt = transaction.paid_at || new Date().toISOString();
+      const responseDeadline = new Date(
+        new Date(paidAt).getTime() + 48 * 60 * 60 * 1000,
+      ).toISOString();
+
+      const { data: updatedBooking, error: updateError } = await supabase
+        .from('lawyer_review_bookings')
+        .update({
+          status: 'paid',
+          response_deadline: responseDeadline,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', booking.id)
+        .eq('status', 'pending_payment')
+        .select('id')
+        .maybeSingle();
+
+      if (updateError) throw updateError;
+
+      if (!updatedBooking) {
+        const { data: latest, error: latestError } = await supabase
+          .from('lawyer_review_bookings')
+          .select('status')
+          .eq('id', booking.id)
+          .maybeSingle();
+
+        if (latestError) throw latestError;
+        if (latest?.status === 'paid' || latest?.status === 'verdict_submitted') {
+          return jsonResponse({ success: true, lawyer_payment: true, already_processed: true });
+        }
+        throw new Error('Could not atomically confirm the lawyer booking payment');
+      }
+
+      const bookingLink = booking.booking_type === 'consultation'
+        ? '/dashboard'
+        : `/deals/${booking.deal_id}`;
+
+      const notificationRows = [
+        {
+          user_id: booking.lawyer_id,
+          title: booking.booking_type === 'consultation'
+            ? 'New Consultation Request'
+            : 'New Agreement Review Request',
+          body: 'A paid request has been assigned to you. Please respond within 48 hours.',
+          type: booking.booking_type === 'consultation'
+            ? 'lawyer_consultation_requested'
+            : 'lawyer_review_requested',
+          link: '/lawyer/bookings',
+        },
+        {
+          user_id: booking.requested_by,
+          title: booking.booking_type === 'consultation'
+            ? 'Consultation Payment Confirmed'
+            : 'Lawyer Review Payment Confirmed',
+          body: 'Your payment has been confirmed. Your lawyer request is now active.',
+          type: booking.booking_type === 'consultation'
+            ? 'lawyer_consultation_booked'
+            : 'lawyer_review_booked',
+          link: bookingLink,
+        },
+      ];
+
+      const { error: notificationError } = await supabase
+        .from('notifications')
+        .insert(notificationRows);
+
+      if (notificationError) {
+        console.error('Lawyer payment confirmed, but notifications failed:', notificationError);
+      }
+
+      return jsonResponse({ success: true, lawyer_payment: true });
+    }
 
     // Handova agreement-generation payments.
     if (

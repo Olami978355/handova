@@ -3,7 +3,6 @@ import { X, Scale, CheckCircle2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { formatNaira } from '../../utils/format';
-import { PaystackButton } from '../payment/PaystackButton';
 
 const font = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 const PLATFORM_FEE = 500;
@@ -23,55 +22,37 @@ export const LawyerConsultationModal: React.FC<LawyerConsultationModalProps> = (
 
   const total = PLATFORM_FEE + lawyerFee;
 
-  const handlePaymentSuccess = async (reference: string) => {
-    if (!user) return;
+  const handlePaymentStart = async () => {
+    if (!user || booking) return;
+
     setBooking(true);
     setError(null);
+
     try {
-      const responseDeadline = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
-
-      const { error: insertError } = await supabase
-        .from('lawyer_review_bookings')
-        .insert({
-          deal_id: null,
-          booking_type: 'consultation',
-          requested_by: user.id,
-          lawyer_id: lawyerId,
-          platform_fee: PLATFORM_FEE,
-          lawyer_fee: lawyerFee,
-          paystack_reference: reference,
-          status: 'paid',
-          response_deadline: responseDeadline,
-        });
-      if (insertError) throw new Error(insertError.message);
-
-      await supabase.from('notifications').insert([
+      const { data, error: invokeError } = await supabase.functions.invoke(
+        'initialize-lawyer-review-payment',
         {
-          user_id: lawyerId,
-          title: 'New Consultation Request',
-          body: 'Someone has booked a general consultation with you. Please respond within 48 hours.',
-          type: 'lawyer_consultation_requested',
-          link: '/lawyer/bookings',
+          body: {
+            lawyer_id: lawyerId,
+            booking_type: 'consultation',
+            deal_id: null,
+          },
         },
-        {
-          user_id: user.id,
-          title: 'Consultation Booked',
-          body: `Your consultation with ${lawyerName} has been booked. You'll be notified once they respond.`,
-          type: 'lawyer_consultation_booked',
-          link: '/dashboard',
-        },
-      ]);
+      );
 
-      setBooked(true);
+      if (invokeError) throw invokeError;
+      if (!data?.authorization_url || typeof data.authorization_url !== 'string') {
+        throw new Error(data?.error || 'Could not initialize consultation payment.');
+      }
+
+      window.location.assign(data.authorization_url);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to create booking';
-      setError(msg);
-    } finally {
+      setError(err instanceof Error ? err.message : 'Could not start payment.');
       setBooking(false);
     }
   };
 
-  return (
+    return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-center justify-center p-5" onClick={onClose}>
       <div
         className="bg-slate/20 border border-white/8 rounded-2xl p-6 max-w-md w-full"
@@ -95,7 +76,7 @@ export const LawyerConsultationModal: React.FC<LawyerConsultationModalProps> = (
             <CheckCircle2 className="w-12 h-12 text-gold mx-auto mb-4" />
             <h4 className="text-[15px] font-bold text-paper mb-2">Consultation Requested</h4>
             <p className="text-[12px] text-paper/45 leading-relaxed mb-6">
-              {lawyerName} has been notified. If they don't respond within 48 hours, the lawyer's fee is automatically refunded to you.
+              {lawyerName} has been notified. If they don't respond within 48 hours, Handova will request a refund of the lawyer's fee. You'll be notified when Paystack confirms the refund.
             </p>
             <button
               onClick={onClose}
@@ -132,16 +113,14 @@ export const LawyerConsultationModal: React.FC<LawyerConsultationModalProps> = (
             </div>
 
             {user && (
-              <PaystackButton
-                amount={total}
-                email={user.email || ''}
-                reference={`LAWCONSULT_${lawyerId}_${Date.now()}`}
-                label="Pay and Book Consultation"
+              <button
+                type="button"
+                onClick={handlePaymentStart}
                 disabled={booking}
-                metadata={{ lawyer_id: lawyerId, type: 'lawyer_consultation_payment' }}
-                onSuccess={handlePaymentSuccess}
-                onClose={() => {}}
-              />
+                className="w-full rounded-xl bg-gold px-5 py-3.5 text-sm font-bold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {booking ? 'Connecting to Paystack…' : 'Pay and Book Consultation'}
+              </button>
             )}
           </>
         )}

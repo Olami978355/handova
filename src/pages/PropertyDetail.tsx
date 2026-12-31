@@ -82,7 +82,7 @@ const ShareCard = React.forwardRef<HTMLDivElement, { property: Property; owner: 
               {property.transaction_type === 'rent' ? 'For Rent' : 'For Sale'}
             </div>
             <div style={{ color: '#fff', fontSize: '18px', fontWeight: '700' }}>
-              Escrow Protected
+              Transaction on Handova
             </div>
           </div>
         </div>
@@ -140,8 +140,8 @@ const SharePanel = ({ property, owner, onClose }: { property: Property; owner: P
   const propertyUrl = `${window.location.origin}/property/${property.id}`;
   const priceStr = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(property.price);
   const periodStr = property.price_period && property.price_period !== 'outright' ? `/${property.price_period}` : '';
-  const whatsappText = encodeURIComponent(`${property.title.toUpperCase()}\n${property.lga}, ${property.state}\n${priceStr}${periodStr}\n\nEscrow-protected transaction\n\nView property details and arrange an inspection:\n${propertyUrl}\n\nListed on Handova`);
-  const twitterText = encodeURIComponent(`${property.title} in ${property.lga}, ${property.state}\n${priceStr}${periodStr} · Escrow Protected\nBook inspection 👇\n${propertyUrl}\n#LagosRealEstate #Handova`);
+  const whatsappText = encodeURIComponent(`${property.title.toUpperCase()}\n${property.lga}, ${property.state}\n${priceStr}${periodStr}\n\nTransaction details on Handova\n\nView property details and arrange an inspection:\n${propertyUrl}\n\nListed on Handova`);
+  const twitterText = encodeURIComponent(`${property.title} in ${property.lga}, ${property.state}\n${priceStr}${periodStr} · Transaction on Handova\nBook inspection 👇\n${propertyUrl}\n#LagosRealEstate #Handova`);
 
   const trackShare = async (platform: string) => {
     try {
@@ -513,8 +513,8 @@ export default function PropertyDetail() {
 
   const propertyUrl = `${window.location.origin}/property/${id}`;
   const ogDescription = property
-    ? `${formatNaira(property.price)} · ${property.lga}, ${property.state} · Escrow Protected · Book Inspection on Handova`
-    : 'Find verified properties in Nigeria with escrow protection.';
+    ? `${formatNaira(property.price)} · ${property.lga}, ${property.state} · Transaction on Handova · Book Inspection on Handova`
+    : 'Find properties in Nigeria and arrange inspections on Handova.';
 
   if (loading) {
     return (
@@ -973,17 +973,17 @@ export default function PropertyDetail() {
               {/* Inspection fee */}
               {property.status === 'active' && !isOwnerOrAgent && <InspectionFeeDisplay property={property} ownerLikelySuspended={ownerLikelySuspended} />}
 
-              {/* Escrow info */}
+              {/* Transaction information */}
               <div className="bg-ink border border-gold/25 rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <Shield className="w-5 h-5 text-gold" />
-                  <h3 className="text-[14px] font-bold text-paper">Escrow Protected</h3>
+                  <h3 className="text-[14px] font-bold text-paper">Transaction on Handova</h3>
                 </div>
                 <p className="text-[12px] text-paper/45 leading-relaxed mb-4">
-                  Your payment is held securely by Handova and only released to the {owner?.role} after you've confirmed everything is right.
+                  Handova does not hold property transaction funds. Complete transaction payments only through the supported payment flow.
                 </p>
                 <div className="space-y-2">
-                  {['Payment held until move-in confirmed', 'Full refund if property is misrepresented', 'Permanent transaction audit trail'].map((item, i) => (
+                  {['Use the supported payment flow for transaction payments', 'Review listing details and agreement terms before paying', 'Keep your transaction updates on Handova'].map((item, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <CheckCircle className="w-3.5 h-3.5 text-gold flex-shrink-0 mt-0.5" />
                       <span className="text-[12px] text-paper/50">{item}</span>

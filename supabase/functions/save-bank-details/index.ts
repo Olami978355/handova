@@ -20,13 +20,19 @@ serve(async (req) => {
   try {
     const supabase = createSupabaseClient(req);
     const adminSupabase = createAdminClient();
-    const { accountNumber, bankCode, accountName } = await req.json();
+    const { accountNumber: submittedAccountNumber, bankCode: submittedBankCode } = await req.json();
 
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) throw new Error('Unauthorized');
 
-    if (!accountNumber || !bankCode || !accountName) {
-      throw new Error('accountNumber, bankCode, and accountName are required');
+    const normalizedAccountNumber = String(submittedAccountNumber ?? '').replace(/\s/g, '');
+    const bankCode = String(submittedBankCode ?? '').trim();
+
+    if (!/^\d{10}$/.test(normalizedAccountNumber)) {
+      throw new Error('Account number must be 10 digits.');
+    }
+    if (!bankCode || bankCode.length > 20) {
+      throw new Error('A valid bank code is required.');
     }
 
     const paystackSecret = Deno.env.get('PAYSTACK_SECRET_KEY');
@@ -36,31 +42,126 @@ serve(async (req) => {
       .from('profiles').select('role').eq('id', user.id).single();
     const isCompany = callerProfile?.role === 'company';
 
-    let recipientName: string = accountName;
-    let resolvedName = '';
+    // Resolve every account on the server. Never trust an account name
+    // submitted by the browser when registering a payout recipient.
+    const resolveUrl = `https://api.paystack.co/bank/resolve?account_number=${encodeURIComponent(normalizedAccountNumber)}&bank_code=${encodeURIComponent(bankCode)}`;
+    const doResolve = async () => {
+      const response = await fetch(resolveUrl, {
+        headers: { Authorization: `Bearer ${paystackSecret}` },
+      });
+      if (!response.ok) throw new Error('Bank account verification is temporarily unavailable.');
+      return await response.json();
+    };
+
+    let resolved = await doResolve();
+    if (!resolved.status || !resolved.data?.account_name) {
+      await new Promise((r) => setTimeout(r, 1500));
+      resolved = await doResolve();
+    }
+
+    if (!resolved.status || !resolved.data?.account_name) {
+      throw new Error('Could not verify this account with the bank. Check the account number and bank.');
+    }
+
+    const recipientName = String(resolved.data.account_name).trim();
+    const accountNumber = String(resolved.data.account_number || normalizedAccountNumber);
+    const resolvedName = recipientName;
+
+    if (!/^\d{10}$/.test(accountNumber)) {
+      throw new Error('The bank returned an invalid account number.');
+    }
+
+    // Lawyers use a separate payout registry. Do not create a transfer
+    // recipient or write lawyer payout details into the shared profile.
+    if (callerProfile?.role === 'lawyer') {
+      const { data: existingLawyerAccount, error: existingLawyerError } =
+        await adminSupabase
+          .from('lawyer_payout_accounts')
+          .select('account_number, bank_code, verification_status, paystack_subaccount_code, reviewed_by, reviewed_at, review_note')
+          .eq('lawyer_id', user.id)
+          .maybeSingle();
+
+      if (existingLawyerError) throw existingLawyerError;
+
+      if (existingLawyerAccount?.verification_status === 'processing') {
+        return new Response(JSON.stringify({
+          success: false,
+          error: 'Your payout account is currently being processed by Handova. Please wait for the review to finish before changing these details.',
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 409,
+        });
+      }
+
+      const unchanged = existingLawyerAccount?.account_number === accountNumber &&
+        existingLawyerAccount?.bank_code === bankCode;
+
+      const { error: lawyerAccountError } = await adminSupabase
+        .from('lawyer_payout_accounts')
+        .upsert({
+          lawyer_id: user.id,
+          account_name: recipientName,
+          account_number: accountNumber,
+          bank_code: bankCode,
+          verification_status: unchanged
+            ? existingLawyerAccount.verification_status
+            : 'pending_review',
+          paystack_subaccount_code: unchanged
+            ? existingLawyerAccount.paystack_subaccount_code
+            : null,
+          reviewed_by: unchanged ? existingLawyerAccount.reviewed_by : null,
+          reviewed_at: unchanged ? existingLawyerAccount.reviewed_at : null,
+          review_note: unchanged ? existingLawyerAccount.review_note : null,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'lawyer_id' });
+
+      if (lawyerAccountError) throw lawyerAccountError;
+
+      const supabaseUrl = Deno.env.get('SUPABASE_URL');
+      const serviceRoleKey = getServiceRoleKey();
+
+      if (supabaseUrl && serviceRoleKey && !unchanged) {
+        try {
+          await fetch(`${supabaseUrl}/functions/v1/send-notification`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${serviceRoleKey}`,
+            },
+            body: JSON.stringify({
+              user_id: user.id,
+              title: 'Lawyer payout details submitted',
+              body: 'Your bank account details have been submitted for admin review. Lawyer payments will only be enabled after approval.',
+              link: '/profile',
+              type: 'security_alert',
+            }),
+          });
+        } catch (notifyErr) {
+          console.error('Lawyer payout notification failed:', notifyErr);
+        }
+      }
+
+      return new Response(JSON.stringify({
+        success: true,
+        verification: unchanged
+          ? existingLawyerAccount.verification_status
+          : 'pending_review',
+        message: unchanged
+          ? 'Your existing payout account details are unchanged.'
+          : 'Bank details submitted for admin review.',
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
+      });
+    }
+
     let company: { name: string; verification_status: string } | null = null;
 
     if (isCompany) {
-      // Company payouts never trust the typed name: ask the bank who owns the account.
-      if (!/^\d{10}$/.test(String(accountNumber))) throw new Error('Account number must be 10 digits.');
       const { data: c } = await adminSupabase
         .from('companies').select('name, verification_status').eq('id', user.id).single();
       if (!c) throw new Error('Company profile not found.');
       company = c;
-
-      const resolveUrl = `https://api.paystack.co/bank/resolve?account_number=${encodeURIComponent(String(accountNumber))}&bank_code=${encodeURIComponent(String(bankCode))}`;
-      const doResolve = async () => (await fetch(resolveUrl, { headers: { Authorization: `Bearer ${paystackSecret}` } })).json();
-      let resolved = await doResolve();
-      if (!resolved.status || !resolved.data?.account_name) {
-        await new Promise((r) => setTimeout(r, 1500));
-        resolved = await doResolve();
-      }
-      if (!resolved.status || !resolved.data?.account_name) {
-        console.error('Paystack resolve failed:', JSON.stringify(resolved));
-        throw new Error('Could not verify this account with the bank. Check the account number and bank.');
-      }
-      resolvedName = resolved.data.account_name;
-      recipientName = resolvedName;
     }
 
     // Create a Paystack transfer recipient now, so release-funds later
@@ -157,7 +258,7 @@ serve(async (req) => {
     });
   } catch (error) {
     console.error('Save bank details error:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });

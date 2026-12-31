@@ -311,7 +311,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     sendMessage, sendMediaMessage, sendCustomDealOffer, respondToOffer,
     editMessage, deleteMessage,
     messagesEndRef, refresh,
-  } = useMessages(resolvedConversationId);
+  } = useMessages(resolvedConversationId, propertyId);
 
   const [newMessage, setNewMessage] = useState('');
   const offPlatformWarning = useMemo(() => {
@@ -326,10 +326,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     const moveConversationPhrase = /\b(message me on|contact me on|reach me on|text me on|let'?s continue on|move this to|chat with me on)\b/;
 
     if (tenDigitSequence.test(text) && bankKeywords.test(text)) {
-      return { message: "Sharing bank account details outside Handova isn't covered by escrow protection.", type: 'bank_details' as const };
+      return { message: "Sharing bank account details outside Handova can expose you to payment fraud. Use supported payment flows and keep transaction records on the platform.", type: 'bank_details' as const };
     }
     if (offPlatformPhrase.test(text)) {
-      return { message: "Arranging payment outside Handova isn't covered by escrow protection.", type: 'off_platform_phrase' as const };
+      return { message: "Handova cannot verify or reconcile payments arranged outside the platform. Use the supported payment flow.", type: 'off_platform_phrase' as const };
     }
     if (messagingApp.test(text) && (phoneNumberPattern.test(text) || moveConversationPhrase.test(text))) {
       return { message: "Keeping the conversation on Handova protects both of you if something goes wrong.", type: 'messaging_app' as const };
@@ -496,57 +496,32 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     setQuotedMessage(null);
 
     try {
-      if (!resolvedConversationId && propertyId && recipientId && user) {
+      if (!resolvedConversationId && recipientId && user) {
         setCreatingConversation(true);
         try {
-          const { data: existing } = await supabase
-            .from('conversations')
-            .select('id')
-            .eq('property_id', propertyId)
-            .contains('participant_ids', [user.id, recipientId])
-            .maybeSingle();
+          const { data: conversationId, error: createError } = await supabase.rpc(
+            'find_or_create_direct_conversation',
+            { p_other_user_id: recipientId }
+          );
 
-          let conversationId: string;
-          if (existing) {
-            conversationId = existing.id;
-          } else {
-            const { data: created, error: createError } = await supabase
-              .from('conversations')
-              .insert({
-                property_id: propertyId,
-                participant_ids: [user.id, recipientId],
-                last_message_at: new Date().toISOString(),
-              })
-              .select()
-              .single();
-            if (createError) throw createError;
-            conversationId = created.id;
-          }
+          if (createError) throw createError;
+          if (!conversationId) throw new Error('Could not create or find the conversation.');
 
           setResolvedConversationId(conversationId);
-          setSearchParams({ id: conversationId }, { replace: true });
+          setSearchParams({
+      id: conversationId,
+      ...(propertyId ? { property: propertyId } : {}),
+    }, { replace: true });
 
-          const { error: msgError } = await supabase
-            .from('messages')
-            .insert({
-              conversation_id: conversationId,
-              sender_id: user.id,
-              content,
-              message_type: 'text',
-            });
-          if (msgError) throw msgError;
-
-          await supabase
-            .from('conversations')
-            .update({ last_message: content, last_message_at: new Date().toISOString() })
-            .eq('id', conversationId);
-
+          await sendMessage(content, quotedId || undefined, conversationId);
           refresh();
         } finally {
           setCreatingConversation(false);
         }
-      } else {
+      } else if (resolvedConversationId) {
         await sendMessage(content, quotedId);
+      } else {
+        throw new Error('A recipient is required to start a conversation.');
       }
     } catch (err: unknown) {
       setNewMessage(content);
@@ -611,7 +586,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     }
   };
 
-  if (!resolvedConversationId && !propertyId) return null;
+  if (!resolvedConversationId && !recipientId) return null;
 
   const isSending = sending || creatingConversation;
 

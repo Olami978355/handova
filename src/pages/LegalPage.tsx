@@ -17,7 +17,7 @@ const sections = [
       },
       {
         heading: '2. Description of Service',
-        body: `Handova is an online real estate marketplace that connects tenants with landlords and agents. We provide an escrow-based payment system to protect both parties during property transactions. We are not a real estate agency and do not own any of the listed properties.`
+        body: `Handova is an online real estate marketplace that connects tenants with landlords and agents. We provide property discovery, communication, identity review, agreement and supported payment-processing tools. Handova does not act as an escrow agent or hold property transaction funds pending move-in. We are not a real estate agency and do not own any of the listed properties.`
       },
       {
         heading: '3. User Accounts',
@@ -29,11 +29,11 @@ const sections = [
       },
       {
         heading: '5. Tenant Obligations',
-        body: `Tenants must use the platform in good faith. Inspection bookings must be honored or cancelled at least 24 hours in advance. Tenants must not attempt to bypass the escrow system to make direct payments. False dispute claims may result in account suspension.`
+        body: `Tenants must use the platform in good faith. Inspection bookings must be honored or cancelled in accordance with the applicable booking terms. Users should review transaction details and use the supported Handova payment flow where available. False dispute claims or misuse of the platform may result in account suspension.`
       },
       {
         heading: '6. Platform Fees',
-        body: `Handova charges a 2% platform fee on all escrow transactions. This fee is deducted from the total amount before funds are disbursed. Agent commission (typically 10%) is agreed upon between the agent and property owner and is separate from the platform fee. Inspection fees are non-refundable once payment is completed. Tenants should confirm property details, inspection requirements, date, time and availability with the agent or landlord before paying.`
+        body: `For qualifying transactions involving independent-agent listings, Handova charges a 2% platform fee, paid by the tenant in addition to the agreed property amount. Listings belonging to companies are exempt from this transaction fee. Agent commissions are separate arrangements agreed between the agent and property owner; Handova does not set or collect those commissions. Inspection fees are non-refundable once payment is completed. Tenants should confirm property details, inspection requirements, date, time and availability with the agent or landlord before paying.`
       },
       {
         heading: '7. Prohibited Activities',
@@ -41,11 +41,11 @@ const sections = [
       },
       {
         heading: '8. Off-Platform Transactions',
-        body: `All payments and payment-related arrangements between tenants, landlords, and agents must go through Handova's escrow system. Arranging or accepting payment outside Handova — including cash, direct bank transfer, or third-party payment apps — is against these Terms and is not covered by our escrow protection or dispute resolution process. Handova cannot verify, protect, or refund any transaction that happens outside the platform. If someone asks you to pay outside the platform, use the Report option in your conversation to flag it to our team. A first instance may result in a warning; confirmed or repeated attempts to arrange payment off-platform will result in account suspension.`
+        body: `Payments arranged outside Handova cannot be verified or reconciled by the platform and are not covered by Handova's supported payment-processing or transaction-record services. Handova cannot guarantee recovery or refunds for payments made outside its supported payment flows. If someone asks you to move a transaction outside the platform, use the Report option in your conversation to flag it to our team. Any action taken will depend on the circumstances and applicable platform rules.`
       },
       {
         heading: '9. Limitation of Liability',
-        body: `Handova is a marketplace platform and is not liable for disputes between landlords and tenants beyond what is covered by our escrow policy. We are not responsible for the physical condition of properties. Our liability in any dispute is limited to the amount held in escrow.`
+        body: `Handova is a marketplace platform and does not own or manage listed properties. Users remain responsible for their property arrangements and for reviewing agreements before signing. Handova may assist with platform records, reports and supported payment-processing enquiries, but does not guarantee the outcome of disputes between users or the condition of any property. Nothing in these Terms excludes liability that cannot lawfully be excluded.`
       },
       {
         heading: '10. Governing Law',
@@ -120,12 +120,12 @@ const sections = [
         body: `You may report misleading listings or concerns about an agent or landlord to Handova for review. Reporting a concern does not create an entitlement to an inspection fee refund.`
       },
       {
-        heading: '2. Escrow Payment Refunds',
-        body: `Escrow payments are held securely until move-in is confirmed. Refunds of escrow funds are issued if: the landlord fails to provide the property as described, a legitimate dispute is resolved in the tenant's favour by our moderation team, the deal is cancelled before the agreement signing stage, or the property becomes unavailable through no fault of the tenant.`
+        heading: '2. Property Transaction Payment Refunds',
+        body: `Handova does not hold property transaction funds in escrow. Refund requests for payments made through supported payment flows are reviewed against the transaction record and the circumstances of the request. For a voluntary tenant cancellation, the cancellation deduction is 5% of the agreed contract amount, capped at the amount actually paid. No 5% deduction applies where cancellation is caused by the landlord, agent, Handova, an invalid listing or a failed handover. Eligible refunds for those causes are for the full amount paid. A report or dispute does not by itself guarantee a refund.`
       },
       {
         heading: '3. Refund Processing Time',
-        body: `Approved refunds are processed within 5-7 business days to your original payment method. Paystack processing times may add an additional 1-3 business days. Handova is not liable for delays caused by your bank or payment provider.`
+        body: `Once a refund is approved and submitted through the applicable payment process, it remains pending until the payment provider confirms processing. The time taken for the funds to appear depends on the payment provider and the receiving bank. Handova cannot guarantee a fixed settlement time for every payment method. Users should retain their payment reference and contact support if a submitted refund has not appeared within the timeframe provided by the payment provider.`
       },
       {
         heading: '4. How to Request a Refund',
@@ -133,51 +133,51 @@ const sections = [
       },
       {
         heading: '5. Platform Fee',
-        body: `The 2% platform fee is non-refundable once an escrow transaction has been initiated. This fee covers the cost of our escrow service, payment processing, and platform operations.`
+        body: `The 2% Handova platform fee applies to qualifying transactions involving independent-agent listings and is paid by the tenant in addition to the agreed property amount. Company listings are exempt from this transaction fee. Refund treatment is determined by the applicable transaction terms and refund circumstances; Handova does not provide an escrow service.`
       },
     ]
   },
   {
     id: 'escrow',
     icon: Shield,
-    title: 'Escrow Agreement',
+    title: 'Direct Payment Terms',
     lastUpdated: 'January 1, 2025',
     content: [
       {
-        heading: '1. What is Escrow?',
-        body: `Escrow is a financial arrangement where a neutral third party (Handova) holds funds on behalf of two parties in a transaction until specific conditions are met. This protects both the tenant and the landlord/agent during property rental transactions.`
+        heading: '1. Scope of Payment Services',
+        body: `Handova provides supported payment-processing and transaction-record services for eligible property transactions. Handova is not an escrow agent and does not hold property transaction funds until a tenant confirms move-in.`
       },
       {
-        heading: '2. How Handova Escrow Works',
-        body: `When a tenant accepts a deal offer: the tenant pays the agreed rent amount plus 2% platform fee into escrow via Paystack, funds are held securely by Handova, the landlord or agent uploads the tenancy agreement, both parties sign the agreement, the tenant moves in and confirms move-in on the platform, Handova releases the funds to the landlord or agent within 24 hours of move-in confirmation.`
+        heading: '2. How Supported Payments Work',
+        body: `Where a property transaction is eligible for in-platform payment, the parties review and agree the transaction terms and complete the required agreement steps before payment. The payer is shown the applicable amount and platform fee before proceeding. Payments are processed through the supported payment provider, with settlement handled according to the applicable payment arrangement. Handova does not hold the property payment pending move-in confirmation.`
       },
       {
-        heading: '3. Parties to the Escrow',
-        body: `Depositor (Tenant): The party who deposits funds into escrow. Beneficiary (Landlord/Agent): The party who receives funds after conditions are met. Escrow Agent (Handova): The neutral party that holds and disburses funds according to this agreement.`
+        heading: '3. Parties to a Property Transaction',
+        body: `The tenant or buyer is responsible for making the agreed payment. The landlord, seller or other designated recipient is responsible for the property-side obligations and receipt of settlement. Handova provides the platform and supported payment-processing interface but does not act as a neutral holder of transaction funds.`
       },
       {
-        heading: '4. Conditions for Fund Release',
-        body: `Funds are released to the beneficiary when: the tenant confirms they have successfully moved into the property, the move-in confirmation is not disputed within 24 hours, or the Handova moderation team approves release after dispute resolution.`
+        heading: '4. Payment Settlement',
+        body: `Payment settlement is handled through the applicable payment-provider arrangement and is not conditional on a move-in confirmation being submitted to Handova. Settlement timing and status may depend on payment-provider processing, recipient details and banking systems. Users should rely on the transaction status and payment records shown through the supported flow.`
       },
       {
-        heading: '5. Dispute Resolution',
-        body: `If a dispute is raised: both parties submit their evidence through the platform, the Handova moderation team reviews all evidence within 3-5 business days, a decision is made and funds are either released to the beneficiary or refunded to the tenant, decisions by the moderation team are final and binding.`
+        heading: '5. Transaction Concerns and Disputes',
+        body: `Users may report transaction concerns and provide relevant records or supporting evidence through the platform or to Handova support. Handova may review platform activity and assist with enquiries within the scope of its services. Handova does not guarantee a particular dispute outcome and cannot reverse a completed recipient settlement merely by changing a platform transaction status. Payment-provider dispute and chargeback processes may also apply.`
       },
       {
-        heading: '6. Escrow Fees',
-        body: `Handova charges 2% of the total transaction amount as an escrow fee. This is paid by the tenant and deducted before disbursement to the beneficiary. There are no hidden charges beyond the agreed amount and platform fee.`
+        heading: '6. Handova Platform Fee',
+        body: `A 2% Handova platform fee applies to qualifying property transactions involving independent-agent listings. The tenant pays this fee in addition to the agreed property amount. Company listings are exempt from this transaction fee. Agent commissions are separate arrangements between the agent and property owner and are not set or collected by Handova.`
       },
       {
-        heading: '7. Prohibited Escrow Transactions',
-        body: `The escrow service cannot be used for: outright property purchases above ₦50,000,000 without prior approval, transactions involving parties outside Nigeria, properties that are subject to legal disputes or court orders, or any transaction that violates Nigerian law. Arranging payment outside escrow is also a violation of Handova's Terms of Service and may lead to account suspension — see the Terms of Service for details.`
+        heading: '7. Unsupported Payment Arrangements',
+        body: `Only payment types and transaction flows made available through Handova's supported payment interface should be treated as in-platform payments. Payments arranged independently between users, including cash or direct bank transfers outside a supported flow, cannot be verified or reconciled by Handova. Users should review the displayed payment instructions and report suspicious requests.`
       },
       {
-        heading: '8. Liability',
-        body: `Handova's liability as escrow agent is limited to the amount held in escrow. We are not liable for: loss of rental income, property damage, personal injury, or any consequential damages arising from the transaction. We act solely as a neutral holder of funds.`
+        heading: '8. Responsibilities and Liability',
+        body: `Handova provides marketplace and supported payment-processing tools. Handova does not act as an escrow agent, guarantee the conduct of landlords, sellers, agents or tenants, or guarantee the physical condition or legal status of a property. Users are responsible for their own due diligence and agreements. Nothing in these Terms excludes liability that cannot lawfully be excluded.`
       },
       {
-        heading: '9. Regulatory Compliance',
-        body: `Handova operates in compliance with the Central Bank of Nigeria (CBN) guidelines on electronic payments, the Federal Competition and Consumer Protection Act (FCCPA), and the Nigeria Data Protection Act (NDPA) 2023. Our payment processing is handled by Paystack, a CBN-licensed payment company.`
+        heading: '9. Payment Provider',
+        body: `Payments made through supported Handova payment flows are processed by the payment provider identified in the applicable checkout experience. Payment processing, settlement, refunds and payment disputes are subject to the provider's applicable terms and processes. Handova does not represent that it holds or safeguards property transaction funds as an escrow provider.`
       },
     ]
   },

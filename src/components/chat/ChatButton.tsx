@@ -40,19 +40,19 @@ export const ChatButton: React.FC<ChatButtonProps> = ({
       // Do NOT create conversation here
       // Just navigate to messages with property context
       // Conversation is only created when first message is sent
+      const recipientId = property.agent_id || property.owner_id;
+
       const existing = conversations.find(
-        c => c.property_id === property.id &&
-          c.participant_ids.includes(user.id)
+        c =>
+          c.participant_ids.includes(user.id) &&
+          c.participant_ids.includes(recipientId)
       );
 
       if (existing) {
-        // Conversation already exists — go to it
-        navigate(`/messages?id=${existing.id}`);
+        navigate(`/messages?id=${existing.id}&property=${property.id}`);
       } else {
-        // No conversation yet — go to messages with property info
-        // ChatWindow will create conversation on first message send
         navigate(
-          `/messages?property=${property.id}&recipient=${property.agent_id || property.owner_id}`
+          `/messages?property=${property.id}&recipient=${recipientId}`
         );
       }
     } catch (err) {

@@ -374,6 +374,7 @@ export interface Conversation {
 export type MessageType = 'text' | 'custom_deal_offer' | 'system' | 'image' | 'video';
 
 export interface Message {
+  property_id?: string | null;
   id: string;
   conversation_id: string;
   sender_id: string;

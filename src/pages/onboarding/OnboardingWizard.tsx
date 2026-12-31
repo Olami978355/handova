@@ -315,7 +315,7 @@ export default function OnboardingWizard() {
                   <RoleCard
                     icon={<Home className="w-6 h-6" />}
                     title="I'm a Property Owner"
-                    description="List properties, manage tenants, and receive payments securely through escrow"
+                    description="List properties, manage tenants and track transaction payments and settlements"
                     onClick={() => handleRoleSelect('landlord')}
                     active={formData.role === 'landlord'}
                   />
@@ -531,9 +531,9 @@ export default function OnboardingWizard() {
                       </div>
                       <div className="space-y-3">
                         <FeatureBullet text="Browse thousands of verified properties across Nigeria" />
-                        <FeatureBullet text="Book inspections with automatic refund protection" />
+                        <FeatureBullet text="Review inspection fees and cancellation terms before booking" />
                         <FeatureBullet text="Chat directly with landlords and agents" />
-                        <FeatureBullet text="Pay rent securely through escrow" />
+                        <FeatureBullet text="Pay through Handova's supported payment flows" />
                         <FeatureBullet text="Sign tenancy agreements digitally" />
                       </div>
                     </>
@@ -547,7 +547,7 @@ export default function OnboardingWizard() {
                       <div className="space-y-3 mb-5">
                         <FeatureBullet text="List houses and land for rent or sale" />
                         <FeatureBullet text="Only serious tenants — backed by inspection fees" />
-                        <FeatureBullet text="Receive rent payments through escrow" />
+                        <FeatureBullet text="Track transaction payments and recipient settlements" />
                         <FeatureBullet text="Manage all enquiries in your dashboard" />
                       </div>
 

@@ -15,8 +15,8 @@ const SLIDES = [
   },
   {
     image: '/marketing/sign-agreement.png',
-    headline: 'Your money, held safely.',
-    text: 'Funds are secured in escrow the moment payment is made — released only when both sides confirm.',
+    headline: 'Your transaction, clearly tracked.',
+    text: 'Review agreements, follow transaction updates and keep a record of your deal on Handova.',
   },
   {
     image: '/marketing/funds-released.png',

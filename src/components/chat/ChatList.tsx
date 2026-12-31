@@ -17,38 +17,18 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
   const { conversations, loading, refresh } = useConversationsContext();
   const { user } = useAuth();
   const [search, setSearch] = useState('');
-  const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleLongPressStart = (conv: Conversation) => {
-    if (conv.legal_request_id) return;
-    longPressTimer.current = setTimeout(() => {
-      setDeleteTarget(conv);
-    }, 600);
-  };
+  // Preserve conversation history; destructive deletion is disabled.
+  const handleLongPressStart = (_conv: Conversation) => {};
 
   const handleLongPressEnd = () => {
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget || deleteTarget.legal_request_id) return;
-    setDeleting(true);
-    try {
-      await supabase.from('messages').delete().eq('conversation_id', deleteTarget.id);
-      await supabase.from('conversations').delete().eq('id', deleteTarget.id);
-      setDeleteTarget(null);
-      refresh();
-    } catch (err) {
-      console.error('Failed to delete conversation:', err);
-    } finally {
-      setDeleting(false);
-    }
-  };
+
 
   const filtered = conversations
-    .filter(conv => !!conv.last_message || !!conv.legal_request_id) // retain legal request conversations before first message
     .filter(conv => {
       const title = (conv.legal_service_requests?.title || conv.properties?.title || '').toLowerCase();
       const name = conv.participants?.[0]?.full_name?.toLowerCase() || '';
@@ -221,37 +201,6 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
       </div>
     </div>
 
-      {/* Delete confirmation modal */}
-      {deleteTarget && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-          <div className="bg-ink border border-white/10 rounded-2xl p-6 max-w-xs w-full">
-            <div className="w-11 h-11 bg-danger/10 rounded-xl flex items-center justify-center mb-4">
-              <Trash2 className="w-5 h-5 text-danger" />
-            </div>
-            <h3 className="text-[15px] font-black text-white mb-1">Delete Conversation?</h3>
-            <p className="text-[12px] text-white/60 mb-1">
-              With <span className="font-bold text-white">{deleteTarget.participants?.[0]?.full_name || 'this user'}</span>
-              {deleteTarget.properties?.title ? <> · <span className="text-gold font-semibold">{deleteTarget.properties.title}</span></> : null}
-            </p>
-            <p className="text-[12px] text-white/40 mb-5">This will permanently delete all messages in this conversation.</p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setDeleteTarget(null)}
-                className="flex-1 py-2.5 bg-white/5 border border-white/8 rounded-xl text-[13px] font-bold text-white/50 hover:text-white transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDelete}
-                disabled={deleting}
-                className="flex-1 py-2.5 bg-danger/80 rounded-xl text-[13px] font-bold text-white hover:bg-danger transition-all disabled:opacity-40"
-              >
-                {deleting ? 'Deleting...' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 };

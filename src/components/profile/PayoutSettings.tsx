@@ -184,8 +184,8 @@ export const PayoutSettings: React.FC = () => {
         {companyStatusNote()}
         <p className="text-[11px] text-paper/35 leading-relaxed mb-4">
           {isCompany
-            ? "Funds released for your company's listings are sent to this account. The account name must match your CAC registration. Updating it puts it back into review."
-            : 'Funds released to you from escrow are sent to this account. Update it if your bank details change.'}
+            ? "Eligible settlements for your company's listings are sent to this account. The account name must match your CAC registration. Updating it puts it back into review."
+            : 'Eligible transaction settlements are sent to this account. Update it if your bank details change.'}
         </p>
         <button
           onClick={() => { setEditing(true); setSuccess(false); }}

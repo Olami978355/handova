@@ -148,7 +148,7 @@ export const InspectionFeeDisplay: React.FC<InspectionFeeDisplayProps> = ({
         property.owner_id
       );
 
-      navigate(`/messages?id=${conversationId}`);
+      navigate(`/messages?id=${conversationId}&property=${encodeURIComponent(property.id)}`);
     } catch {
       // Keep the current page if a conversation cannot be opened.
     } finally {

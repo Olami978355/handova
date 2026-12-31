@@ -975,11 +975,11 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {/* Escrow Deals */}
+                {/* Property deals */}
                 <div id="deals-section" className="bg-[#14181e] border border-white/[0.07] rounded-2xl overflow-hidden shadow-sm min-w-0">
                   <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">
                     <div>
-                      <h2 className="text-[15px] font-bold text-paper">Escrow Deals</h2>
+                      <h2 className="text-[15px] font-bold text-paper">Property Deals</h2>
                       <p className="text-[11px] text-paper/35 mt-0.5">
                         Your active transactions and deal history
                       </p>
@@ -990,11 +990,11 @@ export default function Dashboard() {
                   {deals.length === 0 ? (
                     <EmptyState
                       icon={CreditCard}
-                      title="No escrow deals yet"
+                      title="No property deals yet"
                       desc={
                         isTenant
-                          ? 'Book an inspection first, then proceed to escrow'
-                          : 'Deals appear here once tenants start escrow'
+                          ? 'Book an inspection first, then proceed with the property deal'
+                          : 'Deals appear here once a tenant starts a transaction'
                       }
                       action={isTenant ? () => navigate('/listings') : undefined}
                       actionLabel={isTenant ? 'Browse properties' : undefined}
@@ -1053,7 +1053,7 @@ export default function Dashboard() {
                             ) : (
                               <div className="px-5 py-5">
                                 <p className="text-[13px] font-semibold text-paper">
-                                  No active escrow deals
+                                  No active property deals
                                 </p>
                                 <p className="text-[11px] text-paper/35 mt-1">
                                   Your completed and past transactions are available in your deal history.
@@ -1067,7 +1067,7 @@ export default function Dashboard() {
                                   onClick={() => setShowAllDeals(!showAllDeals)}
                                   className="w-full flex items-center justify-center gap-2 py-2 text-[12px] font-semibold text-gold hover:text-gold-dark transition-colors"
                                 >
-                                  {showAllDeals ? 'Show active deals only' : `View all escrow deals (${deals.length})`}
+                                  {showAllDeals ? 'Show active deals only' : `View all property deals (${deals.length})`}
                                   <ArrowRight className={`w-3.5 h-3.5 transition-transform ${showAllDeals ? 'rotate-90' : ''}`} />
                                 </button>
                               </div>

@@ -139,7 +139,7 @@ export const sendDealStatusEmails = async (
       .select('id, email, full_name')
       .in('id', partyIds);
 
-    const siteUrl = Deno.env.get('SITE_URL') || 'https://rent-easy-ruby.vercel.app';
+    const siteUrl = Deno.env.get('SITE_URL') || 'https://handova.ng';
     const propertyTitle = deal.properties?.title || 'a property';
 
     for (const p of profiles || []) {

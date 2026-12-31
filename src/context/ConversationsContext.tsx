@@ -6,7 +6,7 @@ interface ConversationsContextValue {
   conversations: Conversation[];
   totalUnreadCount: number;
   loading: boolean;
-  findOrCreateConversation: (propertyId: string, tenantId: string, landlordId: string) => Promise<string>;
+  findOrCreateConversation: (otherUserOrPropertyId: string, tenantId?: string, landlordId?: string) => Promise<string>;
   refresh: () => Promise<void>;
 }
 

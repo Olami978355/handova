@@ -412,7 +412,7 @@ export default function DealDetail() {
               <Shield className="w-6 h-6 text-gold" />
             </div>
             <div>
-              <h1 className="text-[20px] font-black text-paper">Escrow Transaction</h1>
+              <h1 className="text-[20px] font-black text-paper">Property Transaction</h1>
               <p className="text-[11px] text-paper/30 font-mono">
                 {deal.id.slice(0, 8)}...{deal.id.slice(-8)}
               </p>
