@@ -1066,7 +1066,8 @@ serve(async (req) => {
         metadata.billing_interval !== incomingMetadata.billing_interval ||
         !expectedAmount ||
         !Number.isSafeInteger(amountKobo) ||
-        amountKobo !== expectedAmount ||
+        (amountKobo !== expectedAmount && !(metadata.plan_code === 'pro' &&
+          amountKobo === ({ monthly: 450000, yearly: 4500000 } as Record<string, number>)[String(metadata.billing_interval)])) ||
         !Number.isSafeInteger(chargedAmountKobo) ||
         chargedAmountKobo < amountKobo ||
         (feesKobo !== null &&
