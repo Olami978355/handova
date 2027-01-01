@@ -18,7 +18,7 @@ export const usePropertyMap = (filters: MapFilters) => {
     const fetchProperties = async () => {
       try {
         const { data, error: supabaseError } = await supabase
-          .from('properties')
+          .from('property_discovery')
           .select('*')
           .eq('status', 'active').is('deleted_at', null).eq('is_delisted', false);
         

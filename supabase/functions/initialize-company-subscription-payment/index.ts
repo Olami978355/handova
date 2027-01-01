@@ -83,9 +83,9 @@ serve(async (req) => {
     const email = auth.user.email;
     if (!email) return json({ error: 'Your account needs a verified email address.' }, 400);
 
-    const { data: liveSubscription, error: liveError } = await supabase
+    let { data: liveSubscription, error: liveError } = await supabase
       .from('company_subscriptions')
-      .select('id, plan_code, billing_interval, billing_method, status')
+      .select('id, plan_code, billing_interval, billing_method, status, current_period_end, auto_renew_enabled')
       .eq('company_user_id', auth.user.id)
       .in('status', ['pending', 'active', 'past_due'])
       .order('updated_at', { ascending: false })
@@ -93,6 +93,19 @@ serve(async (req) => {
       .maybeSingle();
 
     if (liveError) throw liveError;
+
+    if (liveSubscription && liveSubscription.status !== 'pending') {
+      const automatic = liveSubscription.billing_method === 'automatic' && liveSubscription.auto_renew_enabled;
+      const ended = new Date(liveSubscription.current_period_end ?? 0).getTime() <= Date.now();
+      if (automatic) return json({ error: 'Your plan already renews automatically.' }, 409);
+      if (ended) {
+        const { error } = await supabase.from('company_subscriptions')
+          .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+          .eq('id', liveSubscription.id);
+        if (error) throw error;
+        liveSubscription = null;
+      }
+    }
 
     if (liveSubscription && (
       liveSubscription.plan_code !== plan ||

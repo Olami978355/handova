@@ -1012,6 +1012,7 @@ serve(async (req) => {
     // Subscription payments are verified and activated independently.
     if (
       body.data?.metadata?.payment_type === 'company_subscription' &&
+      String(body.data?.reference).startsWith('HND_SUB_') &&
       body.data?.metadata?.subscription_payment_id
     ) {
       const incomingReference = body.data?.reference;
@@ -1113,9 +1114,21 @@ serve(async (req) => {
         throw new Error('Subscription owner or plan does not match the verified transaction');
       }
 
+      const { data: linked, error: linkedError } = await supabase
+        .from('company_subscriptions')
+        .select('provider_subscription_code')
+        .eq('id', subscription.id)
+        .single();
+      if (linkedError) throw linkedError;
+      const automatic = metadata.billing_method === 'automatic';
+      if (automatic && !linked.provider_subscription_code) {
+        throw new Error('Waiting for the Paystack subscription code');
+      }
+
       const { data: activation, error: activationError } = await supabase.rpc(
-        'handova_activate_company_subscription',
+        automatic ? 'handova_complete_automatic_subscription_payment' : 'handova_activate_company_subscription',
         {
+          ...(automatic ? { p_subscription_code: linked.provider_subscription_code } : {}),
           p_reference: incomingReference,
           p_transaction_id: transactionId,
           p_amount_kobo: amountKobo,
@@ -1142,7 +1155,7 @@ serve(async (req) => {
     // and plan, then complete them through the recurring-payment RPC.
     if (
       (typeof body.data?.plan === 'string' ? body.data.plan : body.data?.plan?.plan_code) &&
-      !body.data?.metadata?.subscription_payment_id
+      !String(body.data?.reference).startsWith('HND_SUB_')
     ) {
       const incomingReference = body.data?.reference;
       if (!incomingReference) {

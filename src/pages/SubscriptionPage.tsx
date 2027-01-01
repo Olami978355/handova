@@ -29,6 +29,7 @@ const plans = [
       'Customer relationship management',
       'Business analytics',
       'Installment payment dashboards',
+      'Boost Views for improved discovery opportunity',
     ],
   },
   {

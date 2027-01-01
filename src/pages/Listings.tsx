@@ -78,7 +78,7 @@ export default function Listings() {
   const [search, setSearch] = useState(searchParams.get('q') || '');
   const [sort, setSort] = useState(() => {
     const value = searchParams.get('sort');
-    return value === 'price_asc' || value === 'price_desc'
+    return value === 'price_asc' || value === 'price_desc' || value === 'recommended'
       ? value
       : 'newest';
   });
@@ -116,7 +116,7 @@ export default function Listings() {
 
     try {
       let query = supabase
-  .from('properties')
+  .from('property_discovery')
   .select('*', { count: 'exact' })
   .eq('status', 'active').is('deleted_at', null).eq('is_delisted', false);
 
@@ -136,6 +136,10 @@ export default function Listings() {
         ? 'price'
         : 'created_at';
       const ascending = sort === 'price_asc';
+
+      if (sort === 'recommended') {
+        query = query.order('boost_views_eligible', { ascending: false });
+      }
 
       const { data, error: fetchError, count } = await query
         .order(sortColumn, { ascending, nullsFirst: false })
@@ -496,6 +500,7 @@ export default function Listings() {
                   className="max-w-[155px] rounded-lg border border-white/10 bg-[#111419] px-3 py-2 text-[11px] font-semibold text-paper/70 outline-none transition-colors focus:border-gold"
                 >
                   <option value="newest">Newest</option>
+                  <option value="recommended">Recommended</option>
                   <option value="price_asc">Price: low to high</option>
                   <option value="price_desc">Price: high to low</option>
                 </select>
