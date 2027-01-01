@@ -30,6 +30,7 @@ const plans = [
       'Business analytics',
       'Installment payment dashboards',
       'Higher visibility in search',
+      'Up to 5 team members',
     ],
   },
   {
@@ -41,7 +42,7 @@ const plans = [
     features: [
       'Everything in Pro',
       'Multiple branch management',
-      'Staff access and permissions',
+      'Unlimited team members and permissions',
     ],
     recommended: true,
   },
@@ -64,7 +65,7 @@ const formatDate = (value: string | null) => {
 };
 
 export default function SubscriptionPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [interval, setInterval] = useState<BillingInterval>('monthly');  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyPlan, setBusyPlan] = useState<PlanCode | null>(null);
@@ -156,6 +157,13 @@ export default function SubscriptionPage() {
     }
   };
 
+  const role = profile?.role ?? '';
+  const visiblePlans =
+    role === 'company'
+      ? plans
+      : role === 'agent' || role === 'landlord'
+        ? [{ ...plans[0], monthly: 4500, yearly: 45000, features: ['Higher visibility in search'] }]
+        : [];
   const activePlan = subscription?.plan_code;
 
   return (
@@ -247,8 +255,9 @@ export default function SubscriptionPage() {
             <span className="text-sm">Loading</span>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {plans.map((plan) => {
+          <div className={visiblePlans.length === 1 ? 'max-w-md' : 'grid grid-cols-1 md:grid-cols-2 gap-5'}>
+            {visiblePlans.length === 0 && <p className="text-sm text-paper/60">Your account does not need a plan.</p>}
+            {visiblePlans.map((plan) => {
               const price = interval === 'monthly' ? plan.monthly : plan.yearly;
               const isCurrent = activePlan === plan.code;
               const hasOtherActivePlan = Boolean(subscription && !isCurrent);

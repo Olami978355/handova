@@ -173,7 +173,7 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
         </div>
       </div>
 
-      {data.plan === 'pro_max' && (
+      {data.plan && (
         <div className="border-t border-white/[0.08] pt-4">
           <div className="flex items-center gap-2 mb-3">
             <h3 className="text-xs font-bold text-white">Team overview</h3>

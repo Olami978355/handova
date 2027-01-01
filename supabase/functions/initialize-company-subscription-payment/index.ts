@@ -52,7 +52,25 @@ serve(async (req) => {
       }, 400);
     }
 
-    const amount = PRICES[plan][interval];
+    const { data: account, error: accountError } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', auth.user.id)
+      .single();
+    if (accountError) throw accountError;
+
+    const role = String(account?.role ?? '');
+    if (!['company', 'agent', 'landlord'].includes(role)) {
+      return json({ error: 'Your account does not need a plan.' }, 403);
+    }
+    const individual = role !== 'company';
+    if (individual && (plan !== 'pro' || billingMethod !== 'manual')) {
+      return json({ error: 'This plan is for company accounts.' }, 403);
+    }
+
+    const amount = individual
+      ? (interval === 'monthly' ? 4500 : 45000)
+      : PRICES[plan][interval];
     const amountKobo = amount * 100;
 
     const planSecretNames: Record<string, Record<string, string>> = {
@@ -253,6 +271,7 @@ serve(async (req) => {
       .update({
         provider_reference: reference,
         paystack_plan_code: paystackPlanCode,
+        amount,
         updated_at: new Date().toISOString(),
       })
       .eq('id', subscriptionId);
@@ -362,7 +381,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Subscription initialization error:', error);
     return json({
-      error: error instanceof Error ? error.message : String(error),
+      error: 'Something went wrong. Please try again.',
     }, 500);
   }
 });

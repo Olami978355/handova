@@ -117,7 +117,8 @@ export default function Navbar() {
                   <LayoutDashboard className="w-4 h-4" />
                   Dashboard
                 </Link>
-                <Link
+                {['company', 'agent', 'landlord'].includes(profile?.role ?? '') && (
+<Link
                   to="/subscription"
                   className={`text-[13px] font-semibold transition-colors ${
                     location.pathname === '/subscription' ? 'text-gold' : 'text-paper/65 hover:text-paper'
@@ -125,6 +126,7 @@ export default function Navbar() {
                 >
                   Plans
                 </Link>
+)}
                 <NotificationBell />
                 <Link
                   to="/messages"
@@ -258,13 +260,15 @@ export default function Navbar() {
                     >
                       <LayoutDashboard className="w-[18px] h-[18px] text-gold" /> Dashboard
                     </Link>
-                    <Link
+                    {['company', 'agent', 'landlord'].includes(profile?.role ?? '') && (
+<Link
                       to="/subscription"
                       onClick={() => setIsOpen(false)}
                       className="flex items-center gap-3 py-2.5 px-2.5 rounded-xl text-[14px] font-semibold text-paper hover:bg-white/5 transition-colors"
                     >
                       <Crown className="w-[18px] h-[18px] text-gold" /> Plans and Subscriptions
                     </Link>
+)}
                     <Link
                       to="/messages"
                       onClick={() => setIsOpen(false)}

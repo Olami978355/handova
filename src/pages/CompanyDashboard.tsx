@@ -149,8 +149,8 @@ export default function CompanyDashboard() {
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    if (activePlan !== 'pro_max') {
-      showToast('Team invitations are available on Pro Max.', true);
+    if (!activePlan) {
+      showToast('Choose a plan to invite team members.', true);
       return;
     }
     const handle = username.trim().replace(/^@/, '');
@@ -360,11 +360,11 @@ export default function CompanyDashboard() {
         )}
       </div>
 
-      {activePlan === 'pro_max' ? (
+      {activePlan || members.length > 0 ? (
       <div className="bg-ink border border-white/6 rounded-2xl p-6">
         <h2 className="text-[15px] font-bold text-white mb-1">Your team</h2>
         <p className="text-[12px] text-white/40 mb-4">
-          Invite agents by their Handova username. They must accept before joining.
+          {activePlan === 'pro_max' ? 'Agents join after accepting your invite.' : 'Up to 5 members on Pro. Agents join after accepting.'}
         </p>
         <form onSubmit={invite} className="flex gap-2 mb-5">
           <input
@@ -436,13 +436,13 @@ export default function CompanyDashboard() {
             <h2 className="text-[15px] font-bold text-white">Team management</h2>
           </div>
           <p className="text-[12px] leading-relaxed text-white/45">
-            Staff invitations, team access and agent management are included with Pro Max.
+            Pro includes 5 team members. Pro Max is unlimited.
           </p>
           <Link
             to="/subscription"
             className="inline-flex items-center gap-2 mt-4 rounded-lg bg-gold px-4 py-2.5 text-[12px] font-bold text-ink hover:bg-gold-dark transition-colors"
           >
-            Explore Pro Max
+            View plans
           </Link>
         </section>
       )}
