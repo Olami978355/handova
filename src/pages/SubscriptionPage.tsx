@@ -6,7 +6,6 @@ import { useAuth } from '../context/AuthContext';
 
 type PlanCode = 'pro' | 'pro_max';
 type BillingInterval = 'monthly' | 'yearly';
-type BillingMethod = 'manual' | 'automatic';
 
 interface Subscription {
   id: string;
@@ -67,9 +66,7 @@ const formatDate = (value: string | null) => {
 
 export default function SubscriptionPage() {
   const { user } = useAuth();
-  const [interval, setInterval] = useState<BillingInterval>('monthly');
-  const [billingMethod, setBillingMethod] = useState<BillingMethod>('manual');
-  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [interval, setInterval] = useState<BillingInterval>('monthly');  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyPlan, setBusyPlan] = useState<PlanCode | null>(null);
   const [error, setError] = useState('');
@@ -127,7 +124,7 @@ export default function SubscriptionPage() {
           body: {
             plan_code: planCode,
             billing_interval: interval,
-            billing_method: billingMethod,
+            billing_method: 'manual',
           },
         },
       );
@@ -260,37 +257,6 @@ export default function SubscriptionPage() {
             </button>
           </div>
         </div>
-
-        <section className="mb-6 rounded-2xl border border-white/[0.08] bg-[#14181e] p-5">
-          <h2 className="text-sm font-bold text-paper mb-1">How would you like to renew?</h2>
-          <p className="text-xs text-paper/45 mb-4">
-            Manual renewal is selected by default. Automatic renewal requires an eligible Paystack authorisation.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setBillingMethod('manual')}
-              className={`rounded-xl border p-4 text-left ${
-                billingMethod === 'manual' ? 'border-gold/50 bg-gold/10' : 'border-white/10'
-              }`}
-            >
-              <span className="block text-sm font-bold text-paper">Manual renewal</span>
-              <span className="block text-xs text-paper/45 mt-1">Pay each time your plan is due.</span>
-              <span className="block text-[10px] text-gold mt-3">DEFAULT</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBillingMethod('automatic')}
-              className={`rounded-xl border p-4 text-left ${
-                billingMethod === 'automatic' ? 'border-gold/50 bg-gold/10' : 'border-white/10'
-              }`}
-            >
-              <span className="block text-sm font-bold text-paper">Automatic renewal</span>
-              <span className="block text-xs text-paper/45 mt-1">Opt in to recurring Paystack payments.</span>
-              <span className="block text-[10px] text-paper/40 mt-3">OPTIONAL</span>
-            </button>
-          </div>
-        </section>
 
         {error && (
           <div className="mb-5 rounded-xl border border-danger/25 bg-danger/10 px-4 py-3 text-sm text-danger">

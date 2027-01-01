@@ -5,6 +5,13 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
 import { Toast } from '../components/Toast';
+import CompanyPlanWorkspace from '../components/company/CompanyPlanWorkspace';
+import CompanyCRM from '../components/company/CompanyCRM';
+import CompanyAnalytics from '../components/company/CompanyAnalytics';
+import CompanyInstallmentDashboard from '../components/company/CompanyInstallmentDashboard';
+import CompanyBranchManagement from '../components/company/CompanyBranchManagement';
+
+type CompanyPlan = 'pro' | 'pro_max' | null;
 
 interface CompanyRow {
   id: string;
@@ -43,6 +50,7 @@ export default function CompanyDashboard() {
   const { user, profile } = useAuth();
   const { toast, showToast } = useToast();
   const [company, setCompany] = useState<CompanyRow | null>(null);
+  const [activePlan, setActivePlan] = useState<CompanyPlan>(null);
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -61,6 +69,24 @@ export default function CompanyDashboard() {
     if (cErr) { setLoadError(true); setLoading(false); return; }
     setLoadError(false);
     setCompany(c);
+
+    const { data: subscription } = await supabase
+      .from('company_subscriptions')
+      .select('plan_code')
+      .eq('company_user_id', user.id)
+      .in('status', ['active', 'past_due'])
+      .gt('current_period_end', new Date().toISOString())
+      .order('current_period_end', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    setActivePlan(
+      subscription?.plan_code === 'pro_max'
+        ? 'pro_max'
+        : subscription?.plan_code === 'pro'
+          ? 'pro'
+          : null
+    );
 
     const { data: props } = await supabase
       .from('properties')
@@ -123,6 +149,10 @@ export default function CompanyDashboard() {
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (activePlan !== 'pro_max') {
+      showToast('Team invitations are available on Pro Max.', true);
+      return;
+    }
     const handle = username.trim().replace(/^@/, '');
     if (!handle) return;
     setBusy(true);
@@ -285,6 +315,29 @@ export default function CompanyDashboard() {
         </div>
       </div>
 
+      {activePlan ? (
+        <>
+          <CompanyPlanWorkspace companyId={user!.id} />
+          <CompanyCRM companyId={user!.id} />
+          <CompanyAnalytics companyId={user!.id} />
+          <CompanyInstallmentDashboard companyId={user!.id} />
+        </>
+      ) : (
+        <section className="rounded-2xl border border-gold/20 bg-[#14181e] p-6">
+          <h2 className="text-[15px] font-bold text-white mb-2">Business management tools</h2>
+          <p className="text-[12px] leading-relaxed text-white/45">
+            Upgrade to Pro to manage your portfolio, customers, business analytics and installment payments from one workspace.
+          </p>
+          <Link to="/subscription" className="inline-flex mt-4 rounded-lg bg-gold px-4 py-2.5 text-[12px] font-bold text-ink">
+            Explore Pro
+          </Link>
+        </section>
+      )}
+
+      {activePlan === 'pro_max' && (
+        <CompanyBranchManagement companyId={user!.id} />
+      )}
+
       <div className="bg-ink border border-white/6 rounded-2xl p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-[15px] font-bold text-white">Your listings</h2>
@@ -307,6 +360,7 @@ export default function CompanyDashboard() {
         )}
       </div>
 
+      {activePlan === 'pro_max' ? (
       <div className="bg-ink border border-white/6 rounded-2xl p-6">
         <h2 className="text-[15px] font-bold text-white mb-1">Your team</h2>
         <p className="text-[12px] text-white/40 mb-4">
@@ -375,6 +429,23 @@ export default function CompanyDashboard() {
           </div>
         )}
       </div>
+      ) : (
+        <section className="rounded-2xl border border-gold/20 bg-[#14181e] p-6">
+          <div className="flex items-center gap-2 mb-2">
+            <ShieldCheck className="w-4 h-4 text-gold" />
+            <h2 className="text-[15px] font-bold text-white">Team management</h2>
+          </div>
+          <p className="text-[12px] leading-relaxed text-white/45">
+            Staff invitations, team access and agent management are included with Pro Max.
+          </p>
+          <Link
+            to="/subscription"
+            className="inline-flex items-center gap-2 mt-4 rounded-lg bg-gold px-4 py-2.5 text-[12px] font-bold text-ink hover:bg-gold-dark transition-colors"
+          >
+            Explore Pro Max
+          </Link>
+        </section>
+      )}
       <Toast toast={toast} />
     </div>
   );

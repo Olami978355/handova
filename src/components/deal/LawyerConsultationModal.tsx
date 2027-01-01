@@ -76,7 +76,7 @@ export const LawyerConsultationModal: React.FC<LawyerConsultationModalProps> = (
             <CheckCircle2 className="w-12 h-12 text-gold mx-auto mb-4" />
             <h4 className="text-[15px] font-bold text-paper mb-2">Consultation Requested</h4>
             <p className="text-[12px] text-paper/45 leading-relaxed mb-6">
-              {lawyerName} has been notified. If they don't respond within 48 hours, Handova will request a refund of the lawyer's fee. You'll be notified when Paystack confirms the refund.
+              {lawyerName} has been notified. You can continue the conversation through Handova chat to discuss the work and agree on the next steps.
             </p>
             <button
               onClick={onClose}

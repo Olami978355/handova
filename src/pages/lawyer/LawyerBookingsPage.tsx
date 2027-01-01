@@ -12,7 +12,6 @@ interface Booking {
   deal_id: string;
   lawyer_fee: number;
   status: string;
-  response_deadline: string | null;
   deals?: { agreement_url: string | null; properties?: { title: string } | null };
 }
 

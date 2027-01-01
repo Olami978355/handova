@@ -134,7 +134,7 @@ export const LawyerReviewModal: React.FC<LawyerReviewModalProps> = ({ dealId, on
             <CheckCircle2 className="w-12 h-12 text-gold mx-auto mb-4" />
             <h4 className="text-[15px] font-bold text-paper mb-2">Review Requested</h4>
             <p className="text-[12px] text-paper/45 leading-relaxed mb-6">
-              {selectedLawyer?.full_name} has been notified. If they don't respond within 48 hours, Handova will request a refund of the lawyer's fee. You'll be notified when Paystack confirms the refund.
+              {selectedLawyer?.full_name} has been notified. You can use Handova chat to discuss the review and agree on the next steps.
             </p>
             <button
               onClick={onClose}
