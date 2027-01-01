@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Building2, Users, ArrowUpRight, Crown, Loader2 } from 'lucide-react';
+import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 
@@ -8,6 +8,7 @@ type Plan = 'pro' | 'pro_max';
 
 interface WorkspaceData {
   plan: Plan | null;
+  pastDue: boolean;
   total: number;
   published: number;
   pending: number;
@@ -25,6 +26,7 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
   const { user } = useAuth();
   const [data, setData] = useState<WorkspaceData>({
     plan: null,
+    pastDue: false,
     total: 0,
     published: 0,
     pending: 0,
@@ -45,7 +47,7 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
       const [subscriptionResult, listingsResult, membersResult] = await Promise.all([
         supabase
           .from('company_subscriptions')
-          .select('plan_code, current_period_end')
+          .select('plan_code, status, current_period_end')
           .eq('company_user_id', user.id)
           .in('status', ['active', 'past_due'])
           .gt('current_period_end', new Date().toISOString())
@@ -77,6 +79,7 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
           : subscriptionResult.data?.plan_code === 'pro'
             ? 'pro'
             : null,
+        pastDue: subscriptionResult.data?.status === 'past_due',
         total: listings.length,
         published: listings.filter((item) => item.status === 'published').length,
         pending: listings.filter((item) => item.status === 'pending').length,
@@ -104,11 +107,10 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
     return (
       <section className="rounded-2xl border border-white/10 bg-[#14181e] p-5">
         <div className="flex items-center gap-2 mb-2">
-          <Crown className="w-4 h-4 text-gold" />
           <h2 className="text-sm font-bold text-white">Business workspace</h2>
         </div>
         <p className="text-xs text-white/45 leading-relaxed">
-          Get a clearer view of your listings, team activity and business performance.
+          Listings, team and performance in one place.
         </p>
         <Link
           to="/subscription"
@@ -136,12 +138,9 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
           <h2 className="text-lg font-bold text-white mt-1">
             {data.plan === 'pro_max' ? 'Pro Max' : 'Pro'}
           </h2>
-          <p className="text-xs text-white/40 mt-1">
-            Your subscription workspace
-          </p>
         </div>
         <span className="rounded-full border border-gold/25 bg-gold/10 px-3 py-1 text-[10px] font-bold text-gold">
-          ACTIVE
+          {data.pastDue ? 'PAYMENT DUE' : 'ACTIVE'}
         </span>
       </div>
 
@@ -156,7 +155,6 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
 
       <div className="border-t border-white/[0.08] pt-4">
         <div className="flex items-center gap-2 mb-3">
-          <BarChart3 className="w-4 h-4 text-gold" />
           <h3 className="text-xs font-bold text-white">Portfolio overview</h3>
         </div>
         <div className="h-2 rounded-full bg-white/10 overflow-hidden flex">
@@ -173,15 +171,11 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
             </>
           )}
         </div>
-        <p className="text-[10px] text-white/35 mt-2">
-          Listing status across your company portfolio.
-        </p>
       </div>
 
       {data.plan === 'pro_max' && (
         <div className="border-t border-white/[0.08] pt-4">
           <div className="flex items-center gap-2 mb-3">
-            <Users className="w-4 h-4 text-gold" />
             <h3 className="text-xs font-bold text-white">Team overview</h3>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -207,7 +201,7 @@ export default function CompanyPlanWorkspace({ companyId }: { companyId: string 
         to="/subscription"
         className="inline-flex items-center gap-2 text-[11px] text-white/40 hover:text-gold transition-colors"
       >
-        Subscription and billing <Building2 className="w-3.5 h-3.5" />
+        Subscription and billing
       </Link>
     </section>
   );

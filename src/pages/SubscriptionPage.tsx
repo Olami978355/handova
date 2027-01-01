@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Crown, Loader2, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
+import { Check, Loader2, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -29,7 +29,7 @@ const plans = [
       'Customer relationship management',
       'Business analytics',
       'Installment payment dashboards',
-      'Boost Views',
+      'Higher visibility in search',
     ],
   },
   {
@@ -42,8 +42,6 @@ const plans = [
       'Everything in Pro',
       'Multiple branch management',
       'Staff access and permissions',
-      'Advanced CRM and reporting',
-      'Business workflow automation',
     ],
     recommended: true,
   },
@@ -57,7 +55,7 @@ const formatNaira = (amount: number) =>
   }).format(amount);
 
 const formatDate = (value: string | null) => {
-  if (!value) return '—';
+  if (!value) return 'Not set';
   return new Date(value).toLocaleDateString('en-NG', {
     day: 'numeric',
     month: 'long',
@@ -171,16 +169,7 @@ export default function SubscriptionPage() {
             ← Back to dashboard
           </Link>
 
-          <div className="mt-6 flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gold/10 border border-gold/20 flex items-center justify-center">
-              <Crown className="w-5 h-5 text-gold" />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Plans
-              </h1>
-            </div>
-          </div>
+          <h1 className="mt-6 text-2xl sm:text-3xl font-bold tracking-tight">Plans</h1>
         </div>
 
         {subscription && (
@@ -188,7 +177,6 @@ export default function SubscriptionPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <ShieldCheck className="w-4 h-4 text-gold" />
                   <span className="text-[11px] uppercase tracking-wider text-gold font-bold">
 {subscription.status === 'past_due' ? 'Payment needs attention' : 'Active subscription'}
                   </span>
@@ -256,7 +244,7 @@ export default function SubscriptionPage() {
         {loading ? (
           <div className="flex items-center justify-center py-20 text-paper/40 gap-3">
             <Loader2 className="w-5 h-5 animate-spin" />
-            <span className="text-sm">Loading subscription details...</span>
+            <span className="text-sm">Loading</span>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -275,18 +263,8 @@ export default function SubscriptionPage() {
                       : 'border-white/[0.08] bg-[#14181e]'
                   }`}
                 >
-                  {plan.recommended && (
-                    <span className="absolute top-5 right-5 text-[9px] uppercase tracking-wider font-bold text-gold bg-gold/10 border border-gold/20 rounded-full px-2.5 py-1">
-                      Advanced
-                    </span>
-                  )}
 
                   <div className="flex items-center gap-2 mb-3">
-                    {plan.code === 'pro_max' ? (
-                      <Sparkles className="w-4 h-4 text-gold" />
-                    ) : (
-                      <Crown className="w-4 h-4 text-gold" />
-                    )}
                     <h3 className="text-xl font-bold">{plan.name}</h3>
                   </div>
 
@@ -304,7 +282,7 @@ export default function SubscriptionPage() {
                   <div className="border-t border-white/[0.08] pt-5 flex-1">
                     <ul className="space-y-3">
                       {plan.features.map((feature) => (
-                        <li key={feature} className="flex items-start gap-2.5 text-xs text-paper/70">
+                        <li key={feature} className="flex items-start gap-2.5 text-sm text-paper/70">
                           <Check className="w-3.5 h-3.5 text-gold mt-0.5 shrink-0" />
                           {feature}
                         </li>
@@ -345,7 +323,7 @@ export default function SubscriptionPage() {
         )}
 
         <p className="text-[11px] text-paper/30 text-center mt-8 max-w-2xl mx-auto leading-relaxed">
-          Core features need no subscription.
+          Core features are free. Subscribers get higher visibility in search.
         </p>
       </div>
     </div>
