@@ -180,11 +180,7 @@ export function useInspectionBooking() {
 
         if (uploadError) throw uploadError;
 
-        const { data: { publicUrl } } = supabase.storage
-          .from('disputes')
-          .getPublicUrl(filePath);
-
-        evidenceUrls.push(publicUrl);
+        evidenceUrls.push(filePath);
       }
 
       const { error } = await supabase

@@ -1,7 +1,8 @@
+import { EvidenceTile } from '../../components/admin/EvidenceTile';
 import React, { useState, useEffect } from 'react';
 import {
   AlertCircle, CheckCircle, XCircle, Loader2,
-  Eye, Info, ArrowRight
+  Info, ArrowRight
 } from 'lucide-react';
 import { supabase, requireValidSession  } from '../../lib/supabase';
 import { Link } from 'react-router-dom';
@@ -233,14 +234,7 @@ export default function DisputeQueue() {
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     {selectedDispute.dispute_evidence_urls.map((url, i) => (
-                      <a key={i} href={url} target="_blank" rel="noreferrer"
-                        className="aspect-square bg-white/5 rounded-xl overflow-hidden group relative border border-white/8"
-                      >
-                        <img src={url} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <Eye className="w-5 h-5 text-paper" />
-                        </div>
-                      </a>
+                      <EvidenceTile key={i} stored={url} />
                     ))}
                   </div>
                 </div>
