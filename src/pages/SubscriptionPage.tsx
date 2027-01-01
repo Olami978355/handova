@@ -29,7 +29,7 @@ const plans = [
       'Customer relationship management',
       'Business analytics',
       'Installment payment dashboards',
-      'Boost Views for improved discovery opportunity',
+      'Boost Views',
     ],
   },
   {
@@ -176,16 +176,9 @@ export default function SubscriptionPage() {
               <Crown className="w-5 h-5 text-gold" />
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-[0.2em] text-gold font-bold mb-1">
-                Handova plans
-              </p>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Choose the tools to grow your business.
+                Plans
               </h1>
-              <p className="text-sm text-paper/45 mt-2 max-w-2xl">
-                Start with the essentials or unlock advanced tools for managing
-                a larger property operation.
-              </p>
             </div>
           </div>
         </div>
@@ -218,21 +211,14 @@ export default function SubscriptionPage() {
                 </p>
               </div>
             </div>
-            <p className="text-xs text-paper/40 mt-4">
-{subscription.status === 'past_due'
-                ? 'Your paid access remains available until the period end date. Please resolve the outstanding payment to avoid interruption.'
-                : 'You can renew your current plan. Plan changes are not currently available while a subscription is active.'}
-            </p>
+            {subscription.status === 'past_due' && (
+              <p className="text-xs text-paper/40 mt-4">Renew to keep your access.</p>
+            )}
           </section>
         )}
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <div>
-            <h2 className="text-lg font-bold">Plans and pricing</h2>
-            <p className="text-xs text-paper/40 mt-1">
-              All prices are in Nigerian naira.
-            </p>
-          </div>
+          <div />
 
           <div className="inline-flex self-start rounded-xl border border-white/10 bg-[#14181e] p-1">
             <button
@@ -304,8 +290,6 @@ export default function SubscriptionPage() {
                     <h3 className="text-xl font-bold">{plan.name}</h3>
                   </div>
 
-                  <p className="text-xs text-paper/45 min-h-8">{plan.description}</p>
-
                   <div className="mt-5 mb-6">
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-3xl font-black tracking-tight">
@@ -315,17 +299,9 @@ export default function SubscriptionPage() {
                         / {interval === 'monthly' ? 'month' : 'year'}
                       </span>
                     </div>
-                    {interval === 'yearly' && (
-                      <p className="text-[11px] text-gold mt-2">
-                        Two months free compared with monthly billing.
-                      </p>
-                    )}
                   </div>
 
                   <div className="border-t border-white/[0.08] pt-5 flex-1">
-                    <p className="text-[10px] uppercase tracking-wider font-bold text-paper/35 mb-4">
-                      Included features
-                    </p>
                     <ul className="space-y-3">
                       {plan.features.map((feature) => (
                         <li key={feature} className="flex items-start gap-2.5 text-xs text-paper/70">
@@ -369,9 +345,7 @@ export default function SubscriptionPage() {
         )}
 
         <p className="text-[11px] text-paper/30 text-center mt-8 max-w-2xl mx-auto leading-relaxed">
-          Handova's core property listing, inspection, agreement, payment and receipt
-          features remain available without a paid subscription. Paid plans add business
-          management capabilities.
+          Core features need no subscription.
         </p>
       </div>
     </div>
