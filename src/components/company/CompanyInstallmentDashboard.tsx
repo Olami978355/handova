@@ -179,11 +179,8 @@ export default function CompanyInstallmentDashboard({ companyId }: Props) {
   }
 
   return (
-    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#0B0D10] p-5 text-white sm:p-6">
-      <div>
-        <h2 className="text-lg font-semibold">Installment dashboard</h2>
-        <p className="mt-1 text-sm text-white/50">Track scheduled payments and outstanding balances across company deals.</p>
-      </div>
+    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#14181e] p-5 text-white sm:p-6">
+      
 
       {error && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
@@ -191,16 +188,16 @@ export default function CompanyInstallmentDashboard({ companyId }: Props) {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          ['Scheduled amount', money(totalScheduled)],
-          ['Recorded as paid', money(totalPaid)],
-          ['Outstanding balance', money(outstanding)],
-          ['Overdue installments', String(overdue.length)],
+          ['Scheduled', money(totalScheduled)],
+          ['Paid', money(totalPaid)],
+          ['Outstanding', money(outstanding)],
+          ['Overdue', String(overdue.length)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
             <p className="text-xs text-white/50">{label}</p>
-            <p className="mt-2 break-words text-xl font-semibold text-[#D4AF37]">{value}</p>
+            <p className="mt-2 break-words text-xl font-semibold tabular-nums tracking-tight text-white">{value}</p>
           </div>
         ))}
       </div>
@@ -211,18 +208,18 @@ export default function CompanyInstallmentDashboard({ companyId }: Props) {
           <p className="mt-2 text-2xl font-semibold">{dueSoon.length}</p>
         </div>
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-          <p className="text-xs text-white/50">Total installment records</p>
+          <p className="text-xs text-white/50">Installments</p>
           <p className="mt-2 text-2xl font-semibold">{rows.length}</p>
         </div>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-white/10">
         <div className="border-b border-white/10 px-4 py-3">
-          <h3 className="text-sm font-semibold">Installment schedule</h3>
+          <h3 className="text-sm font-semibold">Schedule</h3>
         </div>
 
         {rows.length === 0 ? (
-          <p className="p-5 text-sm text-white/45">No installment schedules are available for your company deals yet.</p>
+          <p className="p-5 text-sm text-white/45">No installments yet.</p>
         ) : (
           <div className="divide-y divide-white/10">
             {rows.map((row) => {
@@ -277,10 +274,7 @@ export default function CompanyInstallmentDashboard({ companyId }: Props) {
         )}
       </div>
 
-      <p className="text-xs leading-relaxed text-white/40">
-        Paid and outstanding figures use the amounts recorded on each installment schedule.
-        Reconcile these figures against confirmed payment records before using them for accounting or settlement.
-      </p>
+      
     </section>
   );
 }

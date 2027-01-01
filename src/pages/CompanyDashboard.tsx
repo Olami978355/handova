@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, ShieldCheck, UserPlus, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/useToast';
 import { Toast } from '../components/Toast';
-import CompanyPlanWorkspace from '../components/company/CompanyPlanWorkspace';
 import CompanyCRM from '../components/company/CompanyCRM';
 import CompanyAnalytics from '../components/company/CompanyAnalytics';
 import CompanyInstallmentDashboard from '../components/company/CompanyInstallmentDashboard';
@@ -47,10 +46,12 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function CompanyDashboard() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const { user, profile } = useAuth();
   const { toast, showToast } = useToast();
   const [company, setCompany] = useState<CompanyRow | null>(null);
   const [activePlan, setActivePlan] = useState<CompanyPlan>(null);
+  const [due, setDue] = useState(false);
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -72,7 +73,7 @@ export default function CompanyDashboard() {
 
     const { data: subscription } = await supabase
       .from('company_subscriptions')
-      .select('plan_code')
+      .select('plan_code, status')
       .eq('company_user_id', user.id)
       .in('status', ['active', 'past_due'])
       .gt('current_period_end', new Date().toISOString())
@@ -80,6 +81,7 @@ export default function CompanyDashboard() {
       .limit(1)
       .maybeSingle();
 
+    setDue(subscription?.status === 'past_due');
     setActivePlan(
       subscription?.plan_code === 'pro_max'
         ? 'pro_max'
@@ -277,175 +279,144 @@ export default function CompanyDashboard() {
   const canRequest =
     company.verification_status === 'unverified' ||
     company.verification_status === 'rejected';
+  const tabs = [['overview', 'Overview'], ['listings', 'Listings'], ['customers', 'Customers'], ['payments', 'Payments'], ['team', 'Team']];
+  const tab = params.get('tab') || 'overview';
+  const card = 'rounded-2xl border border-white/10 bg-[#14181e] p-5';
+  const stats = [
+    ['Listings', listings.length],
+    ['Live', listings.filter(l => l.status === 'active').length],
+    ['Agents', members.filter(m => m.status === 'active').length],
+    ['Invites', members.filter(m => m.status === 'invited').length],
+  ];
+  const upgrade = (
+    <section className={card + ' flex items-center justify-between gap-4'}>
+      <p className="text-sm font-semibold text-white">Included in Pro</p>
+      <Link to="/subscription" className="rounded-lg bg-gold px-4 py-3 text-xs font-bold text-ink">View plans</Link>
+    </section>
+  );
 
   return (
-    <div className="max-w-3xl mx-auto px-5 py-8 space-y-6" style={font}>
-      <div className="bg-ink border border-white/6 rounded-2xl p-6">
-        <div className="flex items-start gap-4">
-          <div className="w-14 h-14 bg-gold/10 rounded-xl flex items-center justify-center">
-            <Building2 className="w-6 h-6 text-gold" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-[20px] font-black text-white truncate">{company.name}</h1>
-            <p className="text-[12px] text-white/40 mt-1 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              {STATUS_LABEL[company.verification_status] || company.verification_status}
-            </p>
-            {profile?.username ? (
-              <Link
-                to={'/u/' + profile.username}
-                className="text-[12px] text-gold mt-0.5 inline-block"
-              >
-                @{profile.username} · View public page
-              </Link>
-            ) : (
-              <Link to="/profile" className="text-[12px] text-gold mt-0.5 inline-block">
-                Set a username to get your public page
-              </Link>
-            )}
-          </div>
-          {canRequest && (
-            <Link
-              to="/company/verification"
-              className="px-4 py-2 bg-gold text-ink text-[12px] font-bold rounded-xl"
-            >
-              Get verified
-            </Link>
-          )}
-        </div>
-      </div>
+    <div className="workspace mx-auto max-w-5xl px-4 pt-6 sm:px-6" style={{ ...font, paddingBottom: 'calc(6rem + env(safe-area-inset-bottom))' }}>
+      <style>{'@media (max-width:640px){.workspace input,.workspace select,.workspace textarea{font-size:16px!important}}'}</style>
 
-      {activePlan ? (
-        <>
-          <CompanyPlanWorkspace companyId={user!.id} />
-          <CompanyCRM companyId={user!.id} />
-          <CompanyAnalytics companyId={user!.id} />
-          <CompanyInstallmentDashboard companyId={user!.id} />
-        </>
-      ) : (
-        <section className="rounded-2xl border border-gold/20 bg-[#14181e] p-6">
-          <h2 className="text-[15px] font-bold text-white mb-2">Business management tools</h2>
-          <p className="text-[12px] leading-relaxed text-white/45">
-            Upgrade to Pro to manage your portfolio, customers, business analytics and installment payments from one workspace.
+      <header className="flex items-center gap-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-gold/10">
+          <Building2 className="h-5 w-5 text-gold" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-xl font-extrabold tracking-tight text-white">{company.name}</h1>
+            {due && <Link to="/subscription" className="shrink-0 rounded-full border border-danger/40 px-2 py-0.5 text-[10px] font-bold text-danger">Payment due</Link>}
+          </div>
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/45">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {STATUS_LABEL[company.verification_status] || company.verification_status}
           </p>
-          <Link to="/subscription" className="inline-flex mt-4 rounded-lg bg-gold px-4 py-2.5 text-[12px] font-bold text-ink">
-            Explore Pro
-          </Link>
-        </section>
-      )}
-
-      {activePlan === 'pro_max' && (
-        <CompanyBranchManagement companyId={user!.id} />
-      )}
-
-      <div className="bg-ink border border-white/6 rounded-2xl p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-[15px] font-bold text-white">Your listings</h2>
         </div>
-        {listings.length === 0 ? (
-          <p className="text-[13px] text-white/25 text-center py-4">No listings yet. They appear here when your agents publish under your company.</p>
+        {canRequest ? (
+          <Link to="/company/verification" className="shrink-0 rounded-lg bg-gold px-3 py-2.5 text-xs font-bold text-ink">Get verified</Link>
         ) : (
-          <div className="divide-y divide-white/6">
-            {listings.map(l => (
-              <Link
-                key={l.id}
-                to={'/property/' + l.id}
-                className="flex items-center justify-between py-3"
-              >
-                <span className="text-[13px] font-semibold text-white truncate">{l.title}</span>
-                <span className="text-[11px] text-white/40 capitalize">{l.status.replace('_', ' ')}</span>
-              </Link>
-            ))}
-          </div>
+          <Link to={profile?.username ? '/u/' + profile.username : '/profile'} className="shrink-0 rounded-lg border border-white/15 px-3 py-2.5 text-xs font-semibold text-white/80">Public page</Link>
         )}
-      </div>
+      </header>
 
-      {activePlan || members.length > 0 ? (
-      <div className="bg-ink border border-white/6 rounded-2xl p-6">
-        <h2 className="text-[15px] font-bold text-white mb-1">Your team</h2>
-        <p className="text-[12px] text-white/40 mb-4">
-          {activePlan === 'pro_max' ? 'Agents join after accepting your invite.' : 'Up to 5 members on Pro. Agents join after accepting.'}
-        </p>
-        <form onSubmit={invite} className="flex gap-2 mb-5">
-          <input
-            value={username}
-            onChange={e => setUsername(e.target.value)}
-            placeholder="Search agent by name or username"
-            className="flex-1 bg-white/4 border border-white/8 rounded-xl px-4 py-2.5 text-[13px] text-white outline-none focus:border-gold/40"
-          />
-          <button
-            type="submit"
-            disabled={busy || !username.trim()}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-gold text-ink text-[12px] font-bold rounded-xl disabled:opacity-50"
-          >
-            <UserPlus className="w-4 h-4" /> Invite
+      <nav className="mt-6 flex overflow-x-auto border-b border-white/10">
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" onClick={() => setParams({ tab: id })}
+            className={'shrink-0 grow border-b-2 px-3 py-3 text-xs font-bold sm:grow-0 sm:px-5 ' +
+              (tab === id ? 'border-gold text-white' : 'border-transparent text-white/40')}>
+            {label}
           </button>
-        </form>
+        ))}
+      </nav>
 
-        {shown.length > 0 && (
-          <div className="mb-4 -mt-3 bg-white/4 border border-white/8 rounded-xl overflow-hidden">
-            {shown.map(p => (
-              <button
-                type="button"
-                key={p.id}
-                disabled={!!statusOf(p.id)}
-                onClick={() => setUsername(p.username || '')}
-                className="w-full text-left px-4 py-2.5 hover:bg-white/6 flex items-center justify-between disabled:opacity-60 disabled:hover:bg-transparent"
-              >
-                <span className="flex flex-col">
-                  <span className="text-[13px] font-semibold text-white">{p.full_name || 'Agent'}</span>
-                  <span className="text-[11px] text-white/35">@{p.username}</span>
-                </span>
-                <span className="text-[11px] text-gold font-semibold">{statusOf(p.id)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {members.length === 0 ? (
-          <p className="text-[13px] text-white/25 text-center py-6">No agents yet.</p>
-        ) : (
-          <div className="divide-y divide-white/6">
-            {members.map(m => (
-              <div key={m.id} className="flex items-center justify-between py-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-white truncate">
-                    {m.full_name || 'Agent'}
-                  </p>
-                  <p className="text-[11px] text-white/30">
-                    {m.username ? `@${m.username} · ` : ''}
-                    {m.status === 'active' ? 'Active' : 'Invite pending'}
-                  </p>
+      <main className="mt-5 space-y-5">
+        {tab === 'overview' && (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {stats.map(([label, value]) => (
+                <div key={label} className={card}>
+                  <p className="text-2xl font-extrabold tabular-nums tracking-tight text-white">{value}</p>
+                  <p className="mt-1 text-xs text-white/40">{label}</p>
                 </div>
-                <button
-                  onClick={() => remove(m.id)}
-                  disabled={busy}
-                  className="text-[12px] text-danger font-semibold disabled:opacity-50"
-                >
-                  {m.status === 'active' ? 'Remove' : 'Cancel'}
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            {activePlan ? (
+              <>
+                <CompanyAnalytics companyId={user!.id} />
+              </>
+            ) : upgrade}
+          </>
         )}
-      </div>
-      ) : (
-        <section className="rounded-2xl border border-gold/20 bg-[#14181e] p-6">
-          <div className="flex items-center gap-2 mb-2">
-            <ShieldCheck className="w-4 h-4 text-gold" />
-            <h2 className="text-[15px] font-bold text-white">Team management</h2>
-          </div>
-          <p className="text-[12px] leading-relaxed text-white/45">
-            Pro includes 5 team members. Pro Max is unlimited.
-          </p>
-          <Link
-            to="/subscription"
-            className="inline-flex items-center gap-2 mt-4 rounded-lg bg-gold px-4 py-2.5 text-[12px] font-bold text-ink hover:bg-gold-dark transition-colors"
-          >
-            View plans
-          </Link>
-        </section>
-      )}
+
+        {tab === 'customers' && (activePlan ? <CompanyCRM companyId={user!.id} /> : upgrade)}
+        {tab === 'payments' && (activePlan ? <CompanyInstallmentDashboard companyId={user!.id} /> : upgrade)}
+
+        {tab === 'listings' && (
+          <section className={card}>
+            {listings.length === 0 ? (
+              <p className="py-6 text-center text-sm text-white/35">No listings yet</p>
+            ) : (
+              <div className="divide-y divide-white/10">
+                {listings.map(l => (
+                  <Link key={l.id} to={'/property/' + l.id} className="flex items-center justify-between gap-3 py-4">
+                    <span className="truncate text-sm font-semibold text-white">{l.title}</span>
+                    <span className="shrink-0 rounded-full bg-white/5 px-2.5 py-1 text-[11px] capitalize text-white/50">{l.status.replace('_', ' ')}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === 'team' && (
+          <>
+            {!activePlan && upgrade}
+            {(activePlan || members.length > 0) && (
+              <section className={card}>
+                {activePlan && (
+                  <form onSubmit={invite} className="flex gap-2">
+                    <input value={username} onChange={e => setUsername(e.target.value)} placeholder="Find an agent"
+                      className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0B0D10] px-3 py-3 text-sm text-white outline-none focus:border-gold/50" />
+                    <button type="submit" disabled={busy || !username.trim()}
+                      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-gold px-4 text-xs font-bold text-ink disabled:opacity-50">
+                      <UserPlus className="h-4 w-4" /> Invite
+                    </button>
+                  </form>
+                )}
+                {activePlan === 'pro' && <p className="mt-2 text-xs text-white/35">Up to 5 members</p>}
+                {shown.length > 0 && (
+                  <div className="mt-2 overflow-hidden rounded-lg border border-white/10">
+                    {shown.map(p => (
+                      <button type="button" key={p.id} disabled={!!statusOf(p.id)} onClick={() => setUsername(p.username || '')}
+                        className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left disabled:opacity-60">
+                        <span className="truncate text-sm text-white">{p.full_name || 'Agent'} <span className="text-white/35">@{p.username}</span></span>
+                        <span className="shrink-0 text-xs text-gold">{statusOf(p.id)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-3 divide-y divide-white/10">
+                  {members.length === 0 && <p className="py-6 text-center text-sm text-white/35">No agents yet</p>}
+                  {members.map(m => (
+                    <div key={m.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white">{m.full_name || 'Agent'}</p>
+                        <p className="truncate text-xs text-white/35">{m.status === 'active' ? 'Active' : 'Invite pending'}</p>
+                      </div>
+                      <button disabled={busy} className="shrink-0 px-2 py-3 text-xs font-semibold text-danger disabled:opacity-50"
+                        onClick={() => { if (window.confirm('Remove ' + (m.full_name || 'this agent') + '?')) remove(m.id); }}>
+                        {m.status === 'active' ? 'Remove' : 'Cancel'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+            {activePlan === 'pro_max' && <CompanyBranchManagement companyId={user!.id} />}
+          </>
+        )}
+      </main>
       <Toast toast={toast} />
     </div>
   );

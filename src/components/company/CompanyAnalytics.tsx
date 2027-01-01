@@ -165,11 +165,11 @@ export default function CompanyAnalytics({ companyId }: Props) {
   const maxMonthly = Math.max(...monthly.map((item) => item.value), 1);
 
   const metrics = [
-    { label: 'Portfolio transaction value', value: money(portfolioValue), detail: `${validDeals.length} eligible deals` },
+    { label: 'Deal value', value: money(portfolioValue), detail: `${validDeals.length} eligible deals` },
     { label: 'Active deals', value: String(activeDeals.length), detail: 'Currently in progress' },
     { label: 'Completed deals', value: String(completedDeals.length), detail: 'Completed or released' },
-    { label: 'Installments collected', value: money(collected), detail: 'Recorded against installment schedules' },
-    { label: 'Installments outstanding', value: money(outstanding), detail: 'Scheduled amount less recorded payments' },
+    { label: 'Collected', value: money(collected), detail: 'Recorded against installment schedules' },
+    { label: 'Outstanding', value: money(outstanding), detail: 'Scheduled amount less recorded payments' },
   ];
 
   if (loading) {
@@ -177,20 +177,8 @@ export default function CompanyAnalytics({ companyId }: Props) {
   }
 
   return (
-    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#0B0D10] p-5 text-white sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Business analytics</h2>
-          <p className="mt-1 text-sm text-white/50">A view of your company's portfolio and transaction activity.</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 transition hover:border-[#D4AF37]/60 hover:text-[#D4AF37]"
-        >
-          Refresh
-        </button>
-      </div>
+    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#14181e] p-5 text-white sm:p-6">
+      
 
       {error && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
@@ -198,20 +186,20 @@ export default function CompanyAnalytics({ companyId }: Props) {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
             <p className="text-xs text-white/50">{metric.label}</p>
-            <p className="mt-2 break-words text-xl font-semibold text-[#D4AF37]">{metric.value}</p>
-            <p className="mt-1 text-xs text-white/40">{metric.detail}</p>
+            <p className="mt-2 break-words text-xl font-semibold tabular-nums tracking-tight text-white">{metric.value}</p>
+            
           </div>
         ))}
       </div>
 
       <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
         <div className="mb-5">
-          <h3 className="text-sm font-semibold">Monthly transaction activity</h3>
-          <p className="mt-1 text-xs text-white/45">Deal value by creation month · last six months</p>
+          <h3 className="text-sm font-semibold">Monthly deals</h3>
+          <p className="mt-1 text-xs text-white/45">Last 6 months</p>
         </div>
 
         <div className="space-y-3">
@@ -230,11 +218,7 @@ export default function CompanyAnalytics({ companyId }: Props) {
         </div>
       </div>
 
-      <p className="text-xs leading-relaxed text-white/40">
-        Figures are based on deals and installment schedules visible to this company account.
-        Portfolio transaction value is not company revenue. Installment collection figures reflect
-        amounts recorded on installment schedules and are not a substitute for a reconciled payment ledger.
-      </p>
+      
     </section>
   );
 }

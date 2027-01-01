@@ -74,6 +74,7 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
   const [properties, setProperties] = useState<Record<string, string>>({});
   const [activities, setActivities] = useState<Activity[]>([]);
   const [selectedId, setSelectedId] = useState('');
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activityLoading, setActivityLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -311,7 +312,7 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
         : record
     ));
 
-    if (!stageActivityError) setActionMessage('Customer record saved.');
+    if (!stageActivityError) setActionMessage('Saved');
     setSaving(false);
   };
 
@@ -362,13 +363,9 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
     <section className="rounded-2xl border border-white/10 bg-[#14181e] p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-gold font-bold">
-            Customer relationships
-          </p>
-          <h2 className="text-lg font-bold text-white mt-1">Customer CRM</h2>
-          <p className="text-xs text-white/40 mt-1">
-            Keep track of customer conversations, progress and follow-ups.
-          </p>
+          
+          
+          
         </div>
         <button
           type="button"
@@ -388,7 +385,7 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
         </div>
         <div className="rounded-xl bg-white/[0.035] p-3">
           <p className="text-xl font-bold text-white">{records.length}</p>
-          <p className="text-[10px] text-white/40 mt-1">CRM records</p>
+          <p className="text-[10px] text-white/40 mt-1">Records</p>
         </div>
         <div className="rounded-xl bg-white/[0.035] p-3 col-span-2 sm:col-span-1">
           <p className="text-xl font-bold text-white">{followUpCount}</p>
@@ -402,7 +399,7 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search customer, property or reference..."
+            placeholder="Search"
             className="w-full rounded-xl border border-white/10 bg-[#0B0D10] py-3 pl-9 pr-3 text-xs text-white outline-none focus:border-gold/50"
           />
         </div>
@@ -430,13 +427,10 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
         <div className="rounded-xl border border-white/[0.07] py-10 text-center">
           <Users className="w-6 h-6 text-white/20 mx-auto mb-3" />
           <p className="text-sm font-semibold text-white/70">No customer records yet</p>
-          <p className="text-xs text-white/35 mt-1">
-            Customers from company transactions will appear here.
-          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-4">
-          <div className="min-w-0 divide-y divide-white/[0.07] rounded-xl border border-white/[0.07]">
+          <div className={(open ? 'hidden lg:block ' : '') + 'min-w-0 divide-y divide-white/[0.07] rounded-xl border border-white/[0.07]'}>
             {filtered.length === 0 ? (
               <p className="p-5 text-xs text-white/40">No customers match this search.</p>
             ) : filtered.map((record) => {
@@ -448,7 +442,7 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
                 <button
                   type="button"
                   key={record.id}
-                  onClick={() => setSelectedId(record.id)}
+                  onClick={() => { setSelectedId(record.id); setOpen(true); }}
                   className={'w-full text-left p-4 transition-colors ' +
                     (selectedId === record.id ? 'bg-gold/[0.07]' : 'hover:bg-white/[0.025]')}
                 >
@@ -479,7 +473,8 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
           </div>
 
           {selected ? (
-            <div className="min-w-0 rounded-xl border border-white/[0.07] p-4 sm:p-5 space-y-5">
+            <div className={(open ? '' : 'hidden lg:block ') + 'min-w-0 rounded-xl border border-white/[0.07] p-4 sm:p-5 space-y-5'}>
+              <button type="button" onClick={() => setOpen(false)} className="lg:hidden py-2 text-xs text-gold">Back to list</button>
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 shrink-0 rounded-full bg-gold/10 flex items-center justify-center text-gold">
                   <UserRound className="w-5 h-5" />
@@ -502,13 +497,13 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
 
               {!permissionLoading && !canManageCRM && (
                 <p className="rounded-lg border border-white/10 bg-white/[0.025] p-3 text-[11px] text-white/45">
-                  You can view this customer record, but you do not have permission to edit CRM details.
+                  View only
                 </p>
               )}
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-[10px] uppercase tracking-wider text-white/40 mb-2">Relationship stage</label>
+                  <label className="block text-[10px] uppercase tracking-wider text-white/40 mb-2">Stage</label>
                   <select
                     value={stage}
                     disabled={!canManageCRM || permissionLoading}
@@ -535,14 +530,14 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] uppercase tracking-wider text-white/40 mb-2">Private team notes</label>
+                  <label className="block text-[10px] uppercase tracking-wider text-white/40 mb-2">Notes</label>
                   <textarea
                     value={notes}
                     disabled={!canManageCRM || permissionLoading}
                     onChange={(event) => setNotes(event.target.value)}
                     maxLength={10000}
                     rows={4}
-                    placeholder="Add context for your team..."
+                    placeholder=""
                     className="w-full resize-y rounded-lg border border-white/10 bg-[#0B0D10] px-3 py-3 text-xs text-white outline-none focus:border-gold/50"
                   />
                 </div>
@@ -553,7 +548,7 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
                   disabled={saving || !canManageCRM || permissionLoading}
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2.5 text-xs font-bold text-[#0B0D10] disabled:opacity-50"
                 >
-                  <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save customer record'}
+                  <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save'}
                 </button>
               </div>
 
@@ -581,7 +576,7 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
                     disabled={!canManageCRM || permissionLoading}
                     onChange={(event) => setActivityBody(event.target.value)}
                     maxLength={5000}
-                    placeholder="Record an interaction..."
+                    placeholder="Add activity"
                     className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0B0D10] px-3 py-2.5 text-xs text-white outline-none focus:border-gold/50"
                   />
                   <button
@@ -632,15 +627,13 @@ export default function CompanyCRM({ companyId }: { companyId: string }) {
             </div>
           ) : (
             <div className="rounded-xl border border-white/[0.07] p-6 text-xs text-white/40">
-              Select a customer to view their CRM record.
+              Select a customer
             </div>
           )}
         </div>
       )}
 
-      <p className="text-[10px] text-white/25">
-        CRM notes and activity are private to authorised company workspace members. Transaction financials are not displayed here.
-      </p>
+      
     </section>
   );
 }

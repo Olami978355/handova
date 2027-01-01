@@ -291,12 +291,10 @@ export default function CompanyBranchManagement({ companyId }: Props) {
       .map(item => item.member_id);
 
   return (
-    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#0B0D10] p-5 text-white sm:p-6">
+    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#14181e] p-5 text-white sm:p-6">
       <div>
-        <h2 className="text-lg font-semibold">Branch management</h2>
-        <p className="mt-1 text-sm text-white/50">
-          Manage operating locations, branch managers and staff access.
-        </p>
+        <h2 className="text-lg font-semibold">Branches</h2>
+        
       </div>
 
       {error && (
@@ -326,7 +324,7 @@ export default function CompanyBranchManagement({ companyId }: Props) {
         <input
           value={address}
           onChange={event => setAddress(event.target.value)}
-          placeholder="Street address (optional)"
+          placeholder="Address"
           className="w-full rounded-lg border border-white/10 bg-[#15171B] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]"
         />
 
@@ -355,10 +353,7 @@ export default function CompanyBranchManagement({ companyId }: Props) {
       </form>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Company branches</h3>
-          <span className="text-xs text-white/45">{branches.length} total</span>
-        </div>
+        
 
         {loading ? (
           <p className="text-sm text-white/50">Loading branches...</p>
@@ -455,7 +450,7 @@ export default function CompanyBranchManagement({ companyId }: Props) {
                     }))}
                     className="w-full rounded-lg border border-white/10 bg-[#15171B] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]"
                   >
-                    <option value="">Select active company team member</option>
+                    <option value="">Select member</option>
                     {team
                       .filter(person =>
                         !assignedMemberIds(branch.id).includes(person.member_id)
@@ -482,7 +477,7 @@ export default function CompanyBranchManagement({ companyId }: Props) {
 
                   <div className="rounded-lg border border-white/10 p-3">
                     <p className="mb-3 text-xs font-semibold text-white/70">
-                      Explicit staff permissions
+                      Permissions
                     </p>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {PERMISSIONS.map(([key, label]) => (
@@ -499,9 +494,7 @@ export default function CompanyBranchManagement({ companyId }: Props) {
                         </label>
                       ))}
                     </div>
-                    <p className="mt-3 text-[11px] leading-relaxed text-white/40">
-                      Managers receive operational access by default. Financial access is never automatic.
-                    </p>
+                    
                   </div>
 
                   <button
@@ -510,7 +503,7 @@ export default function CompanyBranchManagement({ companyId }: Props) {
                     disabled={saving || !selectedMembers[branch.id]}
                     className="rounded-lg bg-[#D4AF37] px-4 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#B8952E] disabled:opacity-50"
                   >
-                    {saving ? 'Saving...' : 'Assign to branch'}
+                    {saving ? 'Saving...' : 'Assign'}
                   </button>
                 </div>
               )}
@@ -519,9 +512,7 @@ export default function CompanyBranchManagement({ companyId }: Props) {
         })}
       </div>
 
-      <p className="text-xs leading-relaxed text-white/40">
-        Only active company team members can be assigned. Branch access is controlled by database permissions, not just this screen.
-      </p>
+      
     </section>
   );
 }
