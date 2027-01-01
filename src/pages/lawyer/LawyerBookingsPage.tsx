@@ -12,7 +12,7 @@ interface Booking {
   deal_id: string;
   lawyer_fee: number;
   status: string;
-  deals?: { agreement_url: string | null; properties?: { title: string } | null };
+  deals?: { agreement_url: string | null; agreement_path: string | null; properties?: { title: string } | null };
 }
 
 export default function LawyerBookingsPage() {
@@ -35,7 +35,7 @@ export default function LawyerBookingsPage() {
     setLoading(true);
     const { data } = await supabase
       .from('lawyer_review_bookings')
-      .select('*, deals(agreement_url, properties(title))')
+      .select('*, deals(agreement_url, agreement_path, properties(title))')
       .eq('lawyer_id', user?.id)
       .order('created_at', { ascending: false });
     setBookings(data || []);
@@ -120,7 +120,14 @@ export default function LawyerBookingsPage() {
                   <span className="text-[11px] font-bold text-gold">{formatNaira(b.lawyer_fee)}</span>
                 </div>
                 {b.deals?.agreement_url && (
-                  <a href={b.deals.agreement_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[12px] text-paper/60 hover:text-paper mb-3">
+                  <a href={b.deals.agreement_url} onClick={async (e) => {
+                    const path = b.deals?.agreement_path;
+                    if (!path) return;
+                    e.preventDefault();
+                    const tab = window.open('', '_blank');
+                    const { data } = await supabase.storage.from('agreements').createSignedUrl(path, 600);
+                    if (tab && data) { tab.opener = null; tab.location.href = data.signedUrl; } else tab?.close();
+                  }} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[12px] text-paper/60 hover:text-paper mb-3">
                     <FileText className="w-3.5 h-3.5 text-gold" /> View Agreement PDF
                   </a>
                 )}
