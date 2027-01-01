@@ -50,7 +50,7 @@ export default function PublicProfile() {
   const [profile, setProfile] = useState<PublicProfileData | null>(null);
   const [listings, setListings] = useState<Property[]>([]);
   const [reviews, setReviews] = useState<DealReview[]>([]);
-  const [companyAffiliation, setCompanyAffiliation] = useState<CompanyAffiliation | null>(null);
+  const [companyAffiliations, setCompanyAffiliations] = useState<CompanyAffiliation[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -78,42 +78,46 @@ export default function PublicProfile() {
       }
 
       setProfile(profileData);
-      setCompanyAffiliation(null);
+      setCompanyAffiliations([]);
 
-      // Show only accepted, active company affiliations for individual profiles.
+      // Show every active company affiliation for individual profiles.
       if (profileData.role !== 'company') {
-        const { data: membership } = await supabase
+        const { data: memberships } = await supabase
           .from('company_members')
           .select('company_id')
           .eq('member_id', profileData.id)
-          .eq('status', 'active')
-          .maybeSingle();
+          .eq('status', 'active');
 
         if (!active) return;
 
-        if (membership?.company_id) {
-          const { data: company } = await supabase
-            .from('companies')
-            .select('name, verification_status, logo_url')
-            .eq('id', membership.company_id)
-            .maybeSingle();
+        const companyIds = [...new Set((memberships || []).map(row => row.company_id))];
+
+        if (companyIds.length > 0) {
+          const [{ data: companies }, { data: companyProfiles }] = await Promise.all([
+            supabase
+              .from('companies')
+              .select('id, name, verification_status, logo_url')
+              .in('id', companyIds),
+            supabase
+              .from('public_profiles')
+              .select('id, username')
+              .in('id', companyIds),
+          ]);
 
           if (!active) return;
 
-          if (company) {
-            const { data: companyProfile } = await supabase
-              .from('public_profiles')
-              .select('username')
-              .eq('id', membership.company_id)
-              .maybeSingle();
+          const usernames = new Map(
+            (companyProfiles || []).map(row => [row.id, row.username])
+          );
 
-            if (!active) return;
-
-            setCompanyAffiliation({
-              ...company,
-              username: companyProfile?.username || null,
-            });
-          }
+          setCompanyAffiliations(
+            (companies || []).map(company => ({
+              name: company.name,
+              verification_status: company.verification_status,
+              logo_url: company.logo_url,
+              username: usernames.get(company.id) || null,
+            }))
+          );
         }
       }
 
@@ -253,39 +257,39 @@ export default function PublicProfile() {
                 )}
 
                 
-                  {companyAffiliation && (
-                    <div className="mt-5 inline-flex items-center gap-3 border border-[#34302A] bg-[#0B0D10] px-3 py-2.5 max-w-full">
+                  {companyAffiliations.map((affiliation, index) => (
+                    <div key={affiliation.username || affiliation.name + index} className="mt-5 inline-flex items-center gap-3 border border-[#34302A] bg-[#0B0D10] px-3 py-2.5 max-w-full">
                       <div className="w-10 h-10 flex-shrink-0 overflow-hidden bg-[#20242B] border border-[#34302A] flex items-center justify-center">
-                        {companyAffiliation.logo_url ? (
-                          <img src={companyAffiliation.logo_url} alt="" className="w-full h-full object-cover" />
+                        {affiliation.logo_url ? (
+                          <img src={affiliation.logo_url} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <Building2 className="w-5 h-5 text-[#D4AF37]" />
                         )}
                       </div>
                       <div className="min-w-0">
                         <p className="text-[9px] uppercase tracking-[0.15em] text-[#858991]">Works with</p>
-                        {companyAffiliation.username ? (
+                        {affiliation.username ? (
                           <Link
-                            to={'/u/' + companyAffiliation.username}
+                            to={'/u/' + affiliation.username}
                             className="text-[13px] font-semibold text-[#F2F0E9] hover:text-[#D4AF37] transition-colors truncate block"
                           >
-                            {companyAffiliation.name}
+                            {affiliation.name}
                             <ArrowUpRight className="inline w-3 h-3 ml-1" />
                           </Link>
                         ) : (
                           <p className="text-[13px] font-semibold text-[#F2F0E9] truncate">
-                            {companyAffiliation.name}
+                            {affiliation.name}
                           </p>
                         )}
                         <p className="text-[10px] mt-0.5">
-                          {companyAffiliation.verification_status === 'verified' ? (
+                          {affiliation.verification_status === 'verified' ? (
                             <span className="inline-flex items-center gap-1 text-[#D4AF37]">
                               <BadgeCheck className="w-3 h-3" />
                               Verified company
                             </span>
                           ) : (
                             <span className="text-[#96938A]">
-                              {companyAffiliation.verification_status === 'pending_verification'
+                              {affiliation.verification_status === 'pending_verification'
                                 ? 'Company verification pending'
                                 : 'Unverified company'}
                             </span>
@@ -293,7 +297,7 @@ export default function PublicProfile() {
                         </p>
                       </div>
                     </div>
-                  )}
+                  ))}
 
                   <div className="flex flex-wrap gap-x-6 gap-y-3 mt-6 text-[12px] text-[#AAA79D]">
                   {profile.phone && (

@@ -83,7 +83,8 @@ export default function SubscriptionPage() {
       .from('company_subscriptions')
       .select('id, plan_code, billing_interval, amount, status, current_period_start, current_period_end')
       .eq('company_user_id', user.id)
-      .eq('status', 'active')
+      .in('status', ['active', 'past_due'])
+      .gt('current_period_end', new Date().toISOString())
       .order('current_period_end', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -195,7 +196,7 @@ export default function SubscriptionPage() {
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldCheck className="w-4 h-4 text-gold" />
                   <span className="text-[11px] uppercase tracking-wider text-gold font-bold">
-                    Active subscription
+{subscription.status === 'past_due' ? 'Payment needs attention' : 'Active subscription'}
                   </span>
                 </div>
                 <h2 className="text-xl font-bold">
@@ -217,8 +218,9 @@ export default function SubscriptionPage() {
               </div>
             </div>
             <p className="text-xs text-paper/40 mt-4">
-              You can renew your current plan. Plan changes are not currently available
-              while a subscription is active.
+{subscription.status === 'past_due'
+                ? 'Your paid access remains available until the period end date. Please resolve the outstanding payment to avoid interruption.'
+                : 'You can renew your current plan. Plan changes are not currently available while a subscription is active.'}
             </p>
           </section>
         )}

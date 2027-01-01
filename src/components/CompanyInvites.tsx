@@ -45,9 +45,7 @@ export const CompanyInvites: React.FC = () => {
       .eq('id', id);
     setBusyId(null);
     if (err) {
-      setError(err.message.includes('uq_company_members_one_active')
-        ? 'You already work with another company. Leave it first.'
-        : err.message);
+      setError(err.message);
       return;
     }
     load();

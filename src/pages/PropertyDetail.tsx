@@ -337,6 +337,7 @@ export default function PropertyDetail() {
   const [companyInfo, setCompanyInfo] = useState<{
     name: string;
     status: string;
+    logo_url: string | null;
     username: string | null;
   } | null>(null);
   const [priceHistory, setPriceHistory] = useState<{
@@ -429,7 +430,7 @@ export default function PropertyDetail() {
       if (data.company_id) {
         const { data: co } = await supabase
           .from('companies')
-          .select('name, verification_status')
+          .select('name, verification_status, logo_url')
           .eq('id', data.company_id)
           .maybeSingle();
         const { data: cp } = await supabase
@@ -441,6 +442,7 @@ export default function PropertyDetail() {
           setCompanyInfo({
             name: co.name,
             status: co.verification_status,
+            logo_url: co.logo_url,
             username: cp?.username ?? null,
           });
         }
@@ -922,8 +924,18 @@ export default function PropertyDetail() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span className="text-[14px] font-bold text-paper truncate">{owner?.full_name}</span>
+                      {property.company_id && property.agent_id && companyInfo?.logo_url && companyInfo.username && (
+                        <Link
+                          to={'/u/' + companyInfo.username}
+                          aria-label={'View ' + companyInfo.name}
+                          title={companyInfo.name}
+                          className="h-7 w-7 flex-shrink-0 overflow-hidden rounded-md border border-white/15 bg-white/5 transition-colors hover:border-gold"
+                        >
+                          <img src={companyInfo.logo_url} alt={companyInfo.name} className="h-full w-full object-cover" />
+                        </Link>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="text-[11px] text-paper/35 capitalize font-medium">

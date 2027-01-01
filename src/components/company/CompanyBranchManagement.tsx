@@ -34,6 +34,7 @@ const PERMISSIONS = [
   ['view_deals', 'View deals'],
   ['manage_deals', 'Manage deals'],
   ['view_customers', 'View customers'],
+  ['manage_crm', 'Manage customer CRM'],
   ['view_financials', 'View financial records'],
   ['manage_financials', 'Manage financial records'],
   ['view_reports', 'View reports'],
