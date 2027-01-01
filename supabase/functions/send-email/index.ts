@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { corsHeaders } from '../_shared/utils.ts'
+import { createAdminClient, getServiceRoleKey } from '../_shared/supabase.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 
@@ -50,8 +51,8 @@ const getTemplate = (template: string, data: Record<string, any>) => {
     case 'welcome':
       return baseLayout(`
         <h1>Welcome to Handova, ${data.name}!</h1>
-        <p>We're excited to have you join Nigeria's most trusted real estate platform.</p>
-        <p>Whether you're looking for a new home or listing a property, we've got you covered with our secure escrow system and verified listings.</p>
+        <p>Your account is ready.</p>
+        
         <a href="${data.link}" class="button">Get Started</a>
       `);
     
@@ -61,7 +62,7 @@ const getTemplate = (template: string, data: Record<string, any>) => {
         <p>Hello ${data.name},</p>
         <p>Your verification request has been <span class="highlight">${data.status}</span>.</p>
         ${data.status === 'approved' 
-          ? '<p>Congratulations! You now have a verified badge on your profile and listings.</p>' 
+          ? '<p>Your verification is approved.</p>' 
           : `<p>Reason: ${data.reason}</p><p>Please update your documents and try again.</p>`}
         <a href="${data.link}" class="button">View Profile</a>
       `);
@@ -118,7 +119,21 @@ serve(async (req) => {
   }
 
   try {
-    const { to, subject, template, data } = await req.json() as EmailPayload
+    const input = await req.json() as EmailPayload
+    const key = getServiceRoleKey()
+    const token = (req.headers.get('Authorization') ?? '').replace('Bearer ', '')
+    if (!key || token !== key) {
+      const { data: auth } = await createAdminClient().auth.getUser(token)
+      if (!auth?.user?.email || input.template !== 'verification_status') {
+        return new Response(JSON.stringify({ error: 'Not allowed' }), { status: 403, headers: corsHeaders })
+      }
+      input.to = auth.user.email
+      input.subject = 'Verification request received'
+      input.data = { name: 'there', status: 'Pending Review', link: 'https://handova.ng/verification' }
+    }
+    const { to, subject, template } = input
+    const data = Object.fromEntries(Object.entries(input.data ?? {}).map(([k, v]) =>
+      [k, String(v ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')]))
 
     if (!RESEND_API_KEY) {
       throw new Error('RESEND_API_KEY not set')

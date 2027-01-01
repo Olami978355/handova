@@ -258,13 +258,7 @@ export function useDeal(dealId: string) {
 
       const ownerId = deal?.agent_id || deal?.landlord_id;
       if (ownerId) {
-        await supabase.from('notifications').insert({
-          user_id: ownerId,
-          title: 'Tenant Approved the Agreement',
-          body: `The tenant has reviewed and approved the tenancy agreement for ${deal?.properties?.title || 'your property'}. The agreement is ready for both parties to sign.`,
-          type: 'deal_state_change',
-          link: `/deals/${dealId}`,
-        });
+        await supabase.rpc('handova_notify_deal_owner', { p_deal_id: dealId, p_approved: true });
       }
 
       await fetchDeal();
@@ -312,13 +306,7 @@ export function useDeal(dealId: string) {
 
       const ownerId = deal?.agent_id || deal?.landlord_id;
       if (ownerId) {
-        await supabase.from('notifications').insert({
-          user_id: ownerId,
-          title: 'Tenant Requested Agreement Changes',
-          body: `The tenant has requested changes to the tenancy agreement: "${reason}". Please upload a revised agreement.`,
-          type: 'deal_state_change',
-          link: `/deals/${dealId}`,
-        });
+        await supabase.rpc('handova_notify_deal_owner', { p_deal_id: dealId, p_approved: false, p_note: reason });
       }
 
       await fetchDeal();

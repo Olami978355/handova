@@ -1,5 +1,5 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import { createAdminClient } from '../_shared/supabase.ts';
+import { createAdminClient, createSupabaseClient } from '../_shared/supabase.ts';
 import { corsHeaders } from '../_shared/utils.ts';
 
 const json = (body: unknown, status = 200) =>
@@ -51,6 +51,18 @@ serve(async (req) => {
 
     const amountKoboRequested = Math.round(requestedAmount * 100);
 
+    const find = async (table: string, column: string, id: string) => {
+      const { data, error } = await supabase.from(table).select(column).eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data as any;
+    };
+    const item = await find('deal_installments', 'plan_id', installmentId);
+    const plan = item && await find('deal_installment_plans', 'deal_id', item.plan_id);
+    const owned = plan && await find('deals', 'tenant_id', plan.deal_id);
+    if (owned?.tenant_id !== authData.user.id) {
+      return json({ error: 'Installment not found' }, 404);
+    }
+
     const secretKey = Deno.env.get('PAYSTACK_SECRET_KEY');
     if (!secretKey) {
       return json({ error: 'Payment service is unavailable' }, 503);
@@ -59,7 +71,7 @@ serve(async (req) => {
     const reference = `HND_INST_${crypto.randomUUID()}`;
 
     const { data: reservation, error: reservationError } =
-      await supabase.rpc('handova_reserve_deal_installment_payment', {
+      await createSupabaseClient(req).rpc('handova_reserve_deal_installment_payment', {
         p_installment_id: installmentId,
         p_reference: reference,
         p_amount_kobo: amountKoboRequested,

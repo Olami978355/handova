@@ -285,7 +285,7 @@ export const executeInspectionFeeTransfer = async (
   const paystackSecret = Deno.env.get('PAYSTACK_SECRET_KEY');
   if (!paystackSecret) throw new Error('PAYSTACK_SECRET_KEY not set');
 
-  const transferReference = `INSPECTION_${booking.id}_${Date.now()}`;
+  const transferReference = `inspection_${booking.id}`;
 
   const transferRes = await fetch('https://api.paystack.co/transfer', {
     method: 'POST',

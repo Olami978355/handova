@@ -298,6 +298,14 @@ serve(async (req) => {
     const body = JSON.parse(rawBody);
     const supabase = createAdminClient();
 
+    if (body.event === 'charge.success' && String(body.data?.reference ?? '').startsWith('INSP_')) {
+      return await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/process-inspection-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-paystack-signature': signature! },
+        body: rawBody,
+      });
+    }
+
     if (typeof body.event === 'string' && body.event.startsWith('refund.')) {
       return await handleRefundEvent(body, supabase);
     }
@@ -1133,7 +1141,7 @@ serve(async (req) => {
     // subscription_payment_id. Identify them using the verified customer
     // and plan, then complete them through the recurring-payment RPC.
     if (
-      body.data?.plan &&
+      (typeof body.data?.plan === 'string' ? body.data.plan : body.data?.plan?.plan_code) &&
       !body.data?.metadata?.subscription_payment_id
     ) {
       const incomingReference = body.data?.reference;
@@ -1484,6 +1492,19 @@ serve(async (req) => {
       deal.status !== 'pending_payment' &&
       !(Number(deal.fee_model_version) === 2 && deal.status === 'payment_received')
     ) {
+      const { data: done, error: doneError } = await supabase
+        .from('deal_payment_attempts')
+        .select('id')
+        .eq('reference', reference)
+        .eq('status', 'succeeded')
+        .maybeSingle();
+      if (doneError) throw doneError;
+      if (!done) {
+        await logDealAction(supabase, dealId, 'payment_needs_review', null as any, {
+          paystack_reference: reference,
+          deal_status: deal.status,
+        });
+      }
       return new Response(JSON.stringify({ message: `Deal already processed (current status: ${deal.status})` }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
@@ -1540,6 +1561,21 @@ serve(async (req) => {
         splitSubaccountKobo + splitIntegrationKobo + splitPaystackKobo !== verifiedAmountKobo
       ) {
         throw new Error('Paystack verification did not match the expected v2 split-payment details');
+      }
+
+      const { data: reserved, error: reservedError } = await supabase
+        .from('deal_payment_attempts')
+        .select('subaccount_code,amount_kobo')
+        .eq('deal_id', dealId)
+        .eq('reference', reference)
+        .maybeSingle();
+      if (reservedError) throw reservedError;
+      if (
+        !reserved ||
+        reserved.subaccount_code !== subaccountCode ||
+        Number(reserved.amount_kobo) !== verifiedAmountKobo
+      ) {
+        throw new Error('Payment does not match its checkout reservation');
       }
 
       const { data: completion, error: completionError } = await supabase.rpc(

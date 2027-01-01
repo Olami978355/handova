@@ -242,15 +242,6 @@ export function useInspectionBooking() {
         throw error;
       }
 
-      if (data?.properties?.owner_id) {
-        await supabase.from('notifications').insert({
-          user_id: data.properties.owner_id,
-          title: 'New Inspection Booking!',
-          body: 'A tenant booked a free inspection for ' + data.properties.title + ' and wants to schedule a visit.',
-          type: 'inspection_booked',
-          link: '/dashboard',
-        });
-      }
       await supabase.from('notifications').insert({
         user_id: user.id,
         title: 'Inspection Booked Successfully!',
