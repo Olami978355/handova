@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createAdminClient } from '../_shared/supabase.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -24,7 +25,6 @@ serve(async (req) => {
   try {
     const url = Deno.env.get('SUPABASE_URL')!;
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const paystackSecret = Deno.env.get('PAYSTACK_SECRET_KEY');
 
     if (!paystackSecret) throw new Error('Payment service is unavailable');
@@ -37,9 +37,7 @@ serve(async (req) => {
       auth: { persistSession: false },
     });
 
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false },
-    });
+    const admin = createAdminClient();
 
     const token = authorization.replace(/^Bearer\s+/i, '');
     const { data: authData, error: authError } =

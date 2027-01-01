@@ -137,7 +137,8 @@ serve(async (req) => {
       const useFont = opts.bold ? boldFont : font;
       const size = opts.size || 11;
       const color = opts.color ? rgb(...opts.color) : rgb(0.1, 0.1, 0.1);
-      const words = text.split(' ');
+      const words = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u20A6/g, 'NGN ')
+        .replace(/\s+/g, ' ').replace(/[^\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026]/g, '').trim().split(' ');
       let line = '';
       const maxWidth = PAGE_WIDTH - MARGIN * 2;
       for (const word of words) {
