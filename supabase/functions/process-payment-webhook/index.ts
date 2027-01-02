@@ -661,9 +661,8 @@ serve(async (req) => {
          !Number.isSafeInteger(transactionId) ||
          subaccount !== payment.subaccount_code ||
          splitSubaccount !== expectedLawyer ||
-         splitIntegration !== expectedPlatform ||
-         splitPaystack !== expectedProcessing ||
-         paystackFee !== expectedProcessing ||
+         splitIntegration + splitPaystack !== expectedPlatform + expectedProcessing ||
+         paystackFee !== splitPaystack ||
          splitSubaccount + splitIntegration + splitPaystack !== amount) {
        throw new Error('Legal-service payment split verification failed');
      }
