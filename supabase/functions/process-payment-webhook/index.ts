@@ -1126,6 +1126,16 @@ serve(async (req) => {
         throw new Error('Waiting for the Paystack subscription code');
       }
 
+      const { data: revival, error: revivalError } = await supabase.rpc(
+        'handova_revive_replaced_checkout',
+        { p_reference: incomingReference },
+      );
+      if (revivalError) throw revivalError;
+      if (revival?.needs_refund) {
+        console.error('SUBSCRIPTION_NEEDS_REFUND', incomingReference);
+        return jsonResponse({ success: true, needs_refund: true });
+      }
+
       const { data: activation, error: activationError } = await supabase.rpc(
         automatic ? 'handova_complete_automatic_subscription_payment' : 'handova_activate_company_subscription',
         {

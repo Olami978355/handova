@@ -103,7 +103,7 @@ serve(async (req) => {
 
     let { data: liveSubscription, error: liveError } = await supabase
       .from('company_subscriptions')
-      .select('id, plan_code, billing_interval, billing_method, status, current_period_end, auto_renew_enabled')
+      .select('id, plan_code, billing_interval, billing_method, status, current_period_end, auto_renew_enabled, amount')
       .eq('company_user_id', auth.user.id)
       .in('status', ['pending', 'active', 'past_due'])
       .order('updated_at', { ascending: false })
@@ -123,6 +123,53 @@ serve(async (req) => {
         if (error) throw error;
         liveSubscription = null;
       }
+    }
+
+    if (liveSubscription?.status === 'pending' && (
+      liveSubscription.plan_code !== plan ||
+      liveSubscription.billing_interval !== interval ||
+      (liveSubscription.billing_method ?? 'manual') !== billingMethod ||
+      Number(liveSubscription.amount) !== amount
+    )) {
+      const { data: old, error: oldError } = await supabase
+        .from('company_subscription_payments')
+        .select('id, provider_reference, metadata')
+        .eq('subscription_id', liveSubscription.id)
+        .eq('status', 'pending')
+        .maybeSingle();
+      if (oldError) throw oldError;
+
+      if (old) {
+        const check = await fetch(
+          `https://api.paystack.co/transaction/verify/${encodeURIComponent(old.provider_reference)}`,
+          { headers: { Authorization: `Bearer ${secretKey}` } },
+        );
+        const result = await check.json().catch(() => null);
+        const state = result?.data?.status;
+        const missing = result?.status === false && /not found/i.test(String(result?.message ?? ''));
+        if (state === 'success') {
+          return json({ error: 'Your last payment is being confirmed. Refresh in a minute.' }, 409);
+        }
+        if (!missing && !['abandoned', 'failed'].includes(state)) {
+          return json({ error: 'Your last payment is still processing. Try again shortly.' }, 409);
+        }
+        const { error } = await supabase.from('company_subscription_payments')
+          .update({
+            status: 'failed',
+            failure_reason: 'Replaced by a new checkout',
+            metadata: { ...(old.metadata ?? {}), replaced: true },
+          })
+          .eq('id', old.id)
+          .eq('status', 'pending');
+        if (error) throw error;
+      }
+
+      const { error } = await supabase.from('company_subscriptions')
+        .update({ status: 'failed', updated_at: new Date().toISOString() })
+        .eq('id', liveSubscription.id)
+        .eq('status', 'pending');
+      if (error) throw error;
+      liveSubscription = null;
     }
 
     if (liveSubscription && (
