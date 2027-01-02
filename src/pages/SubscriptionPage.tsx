@@ -43,6 +43,7 @@ const plans = [
       'Everything in Pro',
       'Multiple branch management',
       'Unlimited team members and permissions',
+      'Company badge on your agents',
     ],
     recommended: true,
   },

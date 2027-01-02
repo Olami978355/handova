@@ -143,7 +143,7 @@ export default function CompanyPublicPage({ profile }: Props) {
             {team.map(a => {
               const card = (
                 <div className="bg-ink border border-white/6 rounded-2xl p-4 flex items-center gap-3 hover:border-white/15 transition-colors">
-                  <div className="w-11 h-11 bg-gold/15 rounded-xl overflow-hidden flex items-center justify-center text-gold font-bold flex-shrink-0">
+                  <div className="w-11 h-11 bg-gold/15 rounded-full overflow-hidden flex items-center justify-center text-gold font-bold flex-shrink-0">
                     {a.avatar_url
                       ? <img src={a.avatar_url} alt="" className="w-full h-full object-cover" />
                       : (a.full_name || '?').charAt(0).toUpperCase()}

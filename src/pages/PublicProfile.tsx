@@ -1,3 +1,4 @@
+import AffiliateBadge from '../components/AffiliateBadge';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -250,6 +251,7 @@ export default function PublicProfile() {
 
                 <h1 className="font-serif text-3xl sm:text-5xl leading-tight tracking-tight text-[#F2F0E9]">
                   {profile.full_name || 'Unnamed User'}
+                  <AffiliateBadge userId={profile.id} />
                 </h1>
 
                 {profile.username && (
@@ -260,7 +262,7 @@ export default function PublicProfile() {
                   {companyAffiliations.map((affiliation, index) => (
                     <div key={affiliation.username || affiliation.name + index} className="mt-5 inline-flex items-center gap-3 border border-[#34302A] bg-[#0B0D10] px-3 py-2.5 max-w-full">
                       <div className="w-10 h-10 flex-shrink-0 overflow-hidden bg-[#20242B] border border-[#34302A] flex items-center justify-center">
-                        {affiliation.logo_url ? (
+                        {affiliation.logo_url && affiliation.verification_status === 'verified' ? (
                           <img src={affiliation.logo_url} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <Building2 className="w-5 h-5 text-[#D4AF37]" />

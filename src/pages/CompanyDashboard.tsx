@@ -1,3 +1,4 @@
+import CompanyLogo from '../components/company/CompanyLogo';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, ShieldCheck, UserPlus, Loader2 } from 'lucide-react';
@@ -65,7 +66,7 @@ export default function CompanyDashboard() {
     if (!user) return;
     const { data: c, error: cErr } = await supabase
       .from('companies')
-      .select('id, name, verification_status')
+      .select('id, name, verification_status, logo_url')
       .eq('id', user.id)
       .maybeSingle();
     if (cErr) { setLoadError(true); setLoading(false); return; }
@@ -316,9 +317,7 @@ export default function CompanyDashboard() {
       <style>{'@media (max-width:640px){.workspace input,.workspace select,.workspace textarea{font-size:16px!important}}'}</style>
 
       <header className="flex items-center gap-3">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-gold/10">
-          <Building2 className="h-5 w-5 text-gold" />
-        </div>
+        <CompanyLogo companyId={user!.id} url={(company as any).logo_url} onDone={load} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-xl font-extrabold tracking-tight text-white">{company.name}</h1>

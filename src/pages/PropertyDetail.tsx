@@ -1,3 +1,4 @@
+import AffiliateBadge from '../components/AffiliateBadge';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -926,7 +927,8 @@ export default function PropertyDetail() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-[14px] font-bold text-paper truncate">{owner?.full_name}</span>
-                      {property.company_id && property.agent_id && companyInfo?.logo_url && companyInfo.username && (
+                      {!property.company_id && owner?.id && <AffiliateBadge userId={owner.id} />}
+                      {property.company_id && property.agent_id && companyInfo?.logo_url && companyInfo.status === 'verified' && companyInfo.username && (
                         <Link
                           to={'/u/' + companyInfo.username}
                           aria-label={'View ' + companyInfo.name}
