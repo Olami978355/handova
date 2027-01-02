@@ -91,7 +91,7 @@ export default function LawyerVerificationReview() {
       const { data, error } = await supabase.functions.invoke('review-lawyer-verification', {
         body: { requestId, decision: 'approve' },
       });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error((await (error as any).context?.json?.().catch(() => null))?.error ?? error.message);
       if (data?.error) throw new Error(data.error);
       await fetchRequests();
     } catch (err) {
@@ -109,7 +109,7 @@ export default function LawyerVerificationReview() {
       const { data, error } = await supabase.functions.invoke('review-lawyer-verification', {
         body: { requestId: rejectModalFor, decision: 'reject', rejectionReason: rejectReason.trim() },
       });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error((await (error as any).context?.json?.().catch(() => null))?.error ?? error.message);
       if (data?.error) throw new Error(data.error);
       setRejectModalFor(null);
       setRejectReason('');
