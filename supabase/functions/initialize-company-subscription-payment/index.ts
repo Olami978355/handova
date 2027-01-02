@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createAdminClient } from '../_shared/supabase.ts';
 import { corsHeaders } from '../_shared/utils.ts';
+import { closeUnpaidCheckout } from '../_shared/checkout.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -201,6 +202,12 @@ serve(async (req) => {
         .maybeSingle();
 
       if (latestPaymentError) throw latestPaymentError;
+
+      if (latestPayment?.status === 'pending' && latestPayment.metadata?.payment_type === 'company_upgrade') {
+        const blocked = await closeUnpaidCheckout(supabase, latestPayment as any, secretKey);
+        if (blocked) return json({ error: blocked }, 409);
+        latestPayment.status = 'failed';
+      }
 
       if (latestPayment?.status === 'pending') {
         const authorizationUrl = latestPayment.metadata &&

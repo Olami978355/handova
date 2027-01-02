@@ -1009,6 +1009,28 @@ serve(async (req) => {
       });
     }
 
+    if (body.event === 'charge.success' && String(body.data?.reference).startsWith('HND_UPG_')) {
+      const reference = String(body.data.reference);
+      const check = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+        { headers: { Authorization: `Bearer ${paystackSecret}` } },
+      );
+      const verified = await check.json();
+      const paid = verified?.data;
+      if (!check.ok || paid?.status !== 'success' || paid.reference !== reference || paid.currency !== 'NGN') {
+        throw new Error('Paystack could not verify the upgrade payment');
+      }
+      const { data: applied, error } = await supabase.rpc('handova_apply_subscription_upgrade', {
+        p_reference: reference,
+        p_transaction_id: Number(paid.id),
+        p_amount_kobo: Number(paid.requested_amount ?? paid.amount),
+        p_paid_at: paid.paid_at ?? new Date().toISOString(),
+      });
+      if (error) throw error;
+      if (applied?.needs_refund) console.error('SUBSCRIPTION_NEEDS_REFUND', reference);
+      return jsonResponse({ success: true, upgrade: applied });
+    }
+
     // Subscription payments are verified and activated independently.
     if (
       body.data?.metadata?.payment_type === 'company_subscription' &&
@@ -1098,6 +1120,16 @@ serve(async (req) => {
         throw new Error('Subscription payment reservation does not match the verified transaction');
       }
 
+      const { data: revival, error: revivalError } = await supabase.rpc(
+        'handova_revive_replaced_checkout',
+        { p_reference: incomingReference },
+      );
+      if (revivalError) throw revivalError;
+      if (revival?.needs_refund) {
+        console.error('SUBSCRIPTION_NEEDS_REFUND', incomingReference);
+        return jsonResponse({ success: true, needs_refund: true });
+      }
+
       const { data: subscription, error: subscriptionLookupError } = await supabase
         .from('company_subscriptions')
         .select('id,company_user_id,plan_code,billing_interval,status')
@@ -1124,16 +1156,6 @@ serve(async (req) => {
       const automatic = metadata.billing_method === 'automatic';
       if (automatic && !linked.provider_subscription_code) {
         throw new Error('Waiting for the Paystack subscription code');
-      }
-
-      const { data: revival, error: revivalError } = await supabase.rpc(
-        'handova_revive_replaced_checkout',
-        { p_reference: incomingReference },
-      );
-      if (revivalError) throw revivalError;
-      if (revival?.needs_refund) {
-        console.error('SUBSCRIPTION_NEEDS_REFUND', incomingReference);
-        return jsonResponse({ success: true, needs_refund: true });
       }
 
       const { data: activation, error: activationError } = await supabase.rpc(

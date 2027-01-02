@@ -70,6 +70,7 @@ export default function SubscriptionPage() {
   const [loading, setLoading] = useState(true);
   const [busyPlan, setBusyPlan] = useState<PlanCode | null>(null);
   const [error, setError] = useState('');
+  const [upgradePrice, setUpgradePrice] = useState<number | null>(null);
 
   const loadSubscription = useCallback(async () => {
     if (!user) {
@@ -111,6 +112,26 @@ export default function SubscriptionPage() {
     window.addEventListener('pageshow', handlePageShow);
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, [loadSubscription]);
+
+  useEffect(() => {
+    setUpgradePrice(null);
+    if (profile?.role !== 'company' || subscription?.plan_code !== 'pro' || subscription.status !== 'active') return;
+    void supabase.functions
+      .invoke('upgrade-company-subscription', { body: { preview: true } })
+      .then(({ data }) => setUpgradePrice(data?.amount ?? null));
+  }, [subscription, profile?.role]);
+
+  const upgrade = async () => {
+    setBusyPlan('pro_max');
+    setError('');
+    const { data } = await supabase.functions.invoke('upgrade-company-subscription', { body: {} });
+    if (data?.authorization_url) {
+      window.location.assign(data.authorization_url);
+      return;
+    }
+    setError('Upgrade could not start. Try again shortly.');
+    setBusyPlan(null);
+  };
 
   const startCheckout = async (planCode: PlanCode) => {
     if (!user || busyPlan) return;
@@ -262,6 +283,7 @@ export default function SubscriptionPage() {
               const isCurrent = activePlan === plan.code;
               const hasOtherActivePlan = Boolean(subscription && !isCurrent);
               const isBusy = busyPlan === plan.code;
+              const canUpgrade = plan.code === 'pro_max' && upgradePrice !== null;
 
               return (
                 <section
@@ -301,8 +323,8 @@ export default function SubscriptionPage() {
 
                   <button
                     type="button"
-                    disabled={Boolean(busyPlan) || hasOtherActivePlan || loading}
-                    onClick={() => void startCheckout(plan.code)}
+                    disabled={Boolean(busyPlan) || (hasOtherActivePlan && !canUpgrade) || loading}
+                    onClick={() => void (canUpgrade ? upgrade() : startCheckout(plan.code))}
                     className={`mt-7 w-full flex items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       plan.recommended
                         ? 'bg-gold text-ink hover:bg-gold-dark'
@@ -319,6 +341,8 @@ export default function SubscriptionPage() {
                         <RefreshCw className="w-4 h-4" />
                         Renew current plan
                       </>
+                    ) : canUpgrade ? (
+                      `Upgrade for ${formatNaira(upgradePrice!)}`
                     ) : hasOtherActivePlan ? (
                       'Active plan on this account'
                     ) : (
