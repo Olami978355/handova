@@ -34,7 +34,7 @@ export default function TeamWorkspace() {
     setListings([]);
     setTab('listings');
     if (!selected) return;
-    void supabase.from('properties').select('id, title, status')
+    void supabase.from('properties').select('id, title, status, agent_id')
       .eq('branch_id', selected).is('deleted_at', null)
       .then(({ data }) => setListings(data || []));
   }, [selected]);
@@ -77,10 +77,13 @@ export default function TeamWorkspace() {
               <section className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#14181e] px-5">
                 {listings.length === 0 && <p className="py-8 text-center text-sm text-white/35">No listings yet</p>}
                 {listings.map(l => (
-                  <Link key={l.id} to={'/property/' + l.id} className="flex justify-between gap-3 py-4 text-sm">
-                    <span className="truncate font-semibold text-white">{l.title}</span>
-                    <span className="capitalize text-white/40">{l.status.replace('_', ' ')}</span>
-                  </Link>
+                  <div key={l.id} className="flex items-center justify-between gap-3 text-sm">
+                    <Link to={'/property/' + l.id} className="min-w-0 flex-1 truncate py-4 font-semibold text-white">{l.title}</Link>
+                    <span className="shrink-0 capitalize text-white/40">{l.status.replace('_', ' ')}</span>
+                    {(item.role === 'manager' || l.agent_id === user?.id) && (
+                      <Link to={'/edit-property/' + l.id} className="shrink-0 px-2 py-3 text-xs font-bold text-gold">Edit</Link>
+                    )}
+                  </div>
                 ))}
               </section>
             )}
