@@ -20,6 +20,7 @@ import PropertyDetail from './pages/PropertyDetail';
 import HowItWorks from './pages/HowItWorks';
 import Dashboard from './pages/Dashboard';
 import CompanyDashboard from './pages/CompanyDashboard';
+import BusinessTools from './pages/BusinessTools';
 import CompanyVerification from './pages/CompanyVerification';
 import Profile from './pages/Profile';
 import MessagesPage from './pages/MessagesPage';
@@ -152,6 +153,7 @@ function AppInner() {
             <Route path="landlord/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="agent/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="company/dashboard" element={<ProtectedRoute><CompanyDashboard /></ProtectedRoute>} />
+            <Route path="business" element={<ProtectedRoute><BusinessTools /></ProtectedRoute>} />
             <Route path="company/verification" element={<ProtectedRoute><CompanyVerification /></ProtectedRoute>} />
             <Route path="messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
             <Route path="profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

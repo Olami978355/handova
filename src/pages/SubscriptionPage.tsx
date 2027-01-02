@@ -162,7 +162,7 @@ export default function SubscriptionPage() {
     role === 'company'
       ? plans
       : role === 'agent' || role === 'landlord'
-        ? [{ ...plans[0], monthly: 4500, yearly: 45000, features: ['Higher visibility in search'] }]
+        ? [{ ...plans[0], monthly: 4500, yearly: 45000, features: ['Higher visibility in search', 'Customer records and follow ups', 'Business analytics', ...(role === 'landlord' ? ['Installment tracking'] : [])] }]
         : [];
   const activePlan = subscription?.plan_code;
 

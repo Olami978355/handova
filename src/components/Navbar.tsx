@@ -117,7 +117,10 @@ export default function Navbar() {
                   <LayoutDashboard className="w-4 h-4" />
                   Dashboard
                 </Link>
-                {['company', 'agent', 'landlord'].includes(profile?.role ?? '') && (
+                {['agent', 'landlord'].includes(profile?.role ?? '') && (
+<Link to="/business" className="text-[13px] font-semibold text-paper/65 hover:text-paper">Business</Link>
+)}
+{['company', 'agent', 'landlord'].includes(profile?.role ?? '') && (
 <Link
                   to="/subscription"
                   className={`text-[13px] font-semibold transition-colors ${
@@ -260,7 +263,10 @@ export default function Navbar() {
                     >
                       <LayoutDashboard className="w-[18px] h-[18px] text-gold" /> Dashboard
                     </Link>
-                    {['company', 'agent', 'landlord'].includes(profile?.role ?? '') && (
+                    {['agent', 'landlord'].includes(profile?.role ?? '') && (
+<Link to="/business" onClick={() => setIsOpen(false)} className="flex items-center gap-3 py-2.5 px-2.5 rounded-xl text-[14px] font-semibold text-paper hover:bg-white/5">Business</Link>
+)}
+{['company', 'agent', 'landlord'].includes(profile?.role ?? '') && (
 <Link
                       to="/subscription"
                       onClick={() => setIsOpen(false)}
