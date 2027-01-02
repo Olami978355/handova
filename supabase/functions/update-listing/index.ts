@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createSupabaseClient, createAdminClient } from '../_shared/supabase.ts';
 import { corsHeaders } from '../_shared/utils.ts';
+import { managesBranch } from '../_shared/branch.ts';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -16,7 +17,7 @@ serve(async (req) => {
 
     const { data: property, error: propError } = await adminSupabase
       .from('properties')
-      .select('owner_id, agent_id, company_id, price, deleted_at')
+      .select('owner_id, agent_id, company_id, branch_id, price, deleted_at')
       .eq('id', propertyId)
       .single();
     if (propError || !property) throw new Error('Property not found');
@@ -25,7 +26,7 @@ serve(async (req) => {
     const isOwner = property.owner_id === user.id;
     const isAssignedAgent = property.agent_id === user.id;
 
-    if (!isOwner && !isAssignedAgent) {
+    if (!isOwner && !isAssignedAgent && !(await managesBranch(req, property.branch_id, 'manage_listings'))) {
       throw new Error('Only the property owner or assigned agent can edit this listing.');
     }
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import BranchInspections from '../components/company/BranchInspections';
 import CompanyCRM from '../components/company/CompanyCRM';
 import CompanyInstallmentDashboard from '../components/company/CompanyInstallmentDashboard';
 
@@ -44,6 +45,7 @@ export default function TeamWorkspace() {
   const companyId = item?.company_branches.company_id;
   const tabs = [
     'listings',
+    'inspections',
     'customers',
     ...(item?.permissions?.view_financials ? ['payments'] : []),
   ];
@@ -82,6 +84,7 @@ export default function TeamWorkspace() {
                 ))}
               </section>
             )}
+            {tab === 'inspections' && <BranchInspections key={selected} branchId={selected} />}
             {tab === 'customers' && <CompanyCRM key={selected} companyId={companyId} />}
             {tab === 'payments' && <CompanyInstallmentDashboard key={selected} companyId={companyId} />}
           </main>

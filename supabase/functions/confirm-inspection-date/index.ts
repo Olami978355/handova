@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createAdminClient, getServiceRoleKey } from '../_shared/supabase.ts';
 import { corsHeaders } from '../_shared/utils.ts';
+import { managesBranch } from '../_shared/branch.ts';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -43,7 +44,8 @@ serve(async (req) => {
     if (bookingError || !booking) throw new Error('Booking not found');
 
     // Check if user is landlord or agent
-    if (booking.landlord_id !== user.id && booking.agent_id !== user.id) {
+    if (booking.landlord_id !== user.id && booking.agent_id !== user.id &&
+        !(await managesBranch(req, booking.properties?.branch_id, 'manage_inspections'))) {
       throw new Error('You are not authorized to confirm this inspection.');
     }
 

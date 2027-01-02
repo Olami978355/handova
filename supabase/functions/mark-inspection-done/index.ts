@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createAdminClient } from '../_shared/supabase.ts';
 import { corsHeaders } from '../_shared/utils.ts';
+import { managesBranch } from '../_shared/branch.ts';
 
 // Marks that the agreed inspection actually took place. Called by whoever
 // conducted it — the agent, or the landlord if there's no agent. This is
@@ -25,13 +26,13 @@ serve(async (req) => {
 
     const { data: booking, error: bookingError } = await supabase
       .from('inspection_bookings')
-      .select('*, properties(title)')
+      .select('*, properties(title, branch_id)')
       .eq('id', bookingId)
       .single();
     if (bookingError || !booking) throw new Error('Booking not found');
 
     const isConductor = user.id === booking.agent_id || user.id === booking.landlord_id;
-    if (!isConductor) {
+    if (!isConductor && !(await managesBranch(req, booking.properties?.branch_id, 'manage_inspections'))) {
       throw new Error('Only the agent or landlord on this booking can mark the inspection complete.');
     }
 
@@ -42,7 +43,8 @@ serve(async (req) => {
     const { error: updateError } = await supabase
       .from('inspection_bookings')
       .update({ status: 'inspection_done', updated_at: new Date().toISOString() })
-      .eq('id', bookingId);
+      .eq('id', bookingId)
+      .eq('status', 'inspection_scheduled');
     if (updateError) throw updateError;
 
     await supabase.from('notifications').insert({
