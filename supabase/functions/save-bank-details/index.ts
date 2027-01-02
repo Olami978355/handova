@@ -39,7 +39,7 @@ serve(async (req) => {
     if (!paystackSecret) throw new Error('PAYSTACK_SECRET_KEY not set');
 
     const { data: callerProfile } = await adminSupabase
-      .from('profiles').select('role').eq('id', user.id).single();
+      .from('profiles').select('role, is_lawyer').eq('id', user.id).single();
     const isCompany = callerProfile?.role === 'company';
 
     // Resolve every account on the server. Never trust an account name
@@ -73,7 +73,7 @@ serve(async (req) => {
 
     // Lawyers use a separate payout registry. Do not create a transfer
     // recipient or write lawyer payout details into the shared profile.
-    if (callerProfile?.role === 'lawyer') {
+    if (callerProfile?.role === 'lawyer' || callerProfile?.is_lawyer) {
       const { data: existingLawyerAccount, error: existingLawyerError } =
         await adminSupabase
           .from('lawyer_payout_accounts')
@@ -141,7 +141,7 @@ serve(async (req) => {
         }
       }
 
-      return new Response(JSON.stringify({
+      if (callerProfile?.role === 'lawyer') return new Response(JSON.stringify({
         success: true,
         verification: unchanged
           ? existingLawyerAccount.verification_status
