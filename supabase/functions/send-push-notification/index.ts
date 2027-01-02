@@ -10,7 +10,8 @@ serve(async (req) => {
 
   try {
     const callerToken = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-    if (callerToken !== getServiceRoleKey()) {
+    const triggerSecret = Deno.env.get('PUSH_TRIGGER_SECRET');
+    if (callerToken !== getServiceRoleKey() && !(triggerSecret && callerToken === triggerSecret)) {
       return new Response(JSON.stringify({ error: 'Not allowed' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 403,
