@@ -818,7 +818,7 @@ export default function LegalEngagementWorkspacePage() {
                 <h2 className="font-semibold text-sm">Important</h2>
               </div>
               <p className="text-xs text-slate-600 leading-6 mt-3">
-                Handova records the agreed scope, fee, documents, and completion status. This workspace does not collect or hold the lawyer’s professional fee.
+                Fees are paid through Paystack.
               </p>
             </section>
 

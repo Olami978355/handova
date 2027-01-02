@@ -584,7 +584,7 @@ export default function MyLegalRequestsPage() {
                     {selectedOffer.status === 'pending' && selectedRequest.status === 'proposal_received' && (
                       <div className="mt-6 pt-5 border-t border-slate-100">
                         <p className="text-sm text-slate-600 leading-6">
-                          Review the scope, fee, and delivery timeline carefully. Accepting creates a legal engagement based on these terms. No payment is collected through this action.
+                          Accepting takes you to payment.
                         </p>
 
                         {!showDecline ? (
