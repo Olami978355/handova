@@ -264,7 +264,29 @@ export default function MyLegalRequestsPage() {
 
       await loadWorkspace(true);
     } catch (err) {
+      await loadWorkspace(true);
       setError(err instanceof Error ? err.message : 'The action could not be completed.');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const payNow = async (offerId: string) => {
+    setError('');
+    setProcessing(true);
+    try {
+      if (!(await requireValidSession())) throw new Error('Sign in again.');
+      const { data, error: payError } = await supabase.functions.invoke(
+        'initialize-legal-service-payment', { body: { offer_id: offerId } });
+      if (payError) {
+        const reply = await (payError as any).context?.json?.().catch(() => null);
+        throw new Error(reply?.error ?? payError.message);
+      }
+      if (data?.already_paid) return await loadWorkspace(true);
+      if (!data?.authorization_url) throw new Error('Could not start payment.');
+      window.location.assign(data.authorization_url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start payment.');
     } finally {
       setProcessing(false);
     }
@@ -648,6 +670,16 @@ export default function MyLegalRequestsPage() {
                       <Handshake className="w-5 h-5 text-slate-600" />
                       <h3 className="text-lg font-bold">Legal engagement</h3>
                     </div>
+                    {selectedEngagement.status === 'awaiting_payment' && (
+                      <button
+                        type="button"
+                        onClick={() => payNow(selectedEngagement.offer_id)}
+                        disabled={processing}
+                        className="mt-4 w-full rounded-xl bg-[#D4AF37] px-5 py-3.5 text-sm font-bold text-[#0B0D10] disabled:opacity-50"
+                      >
+                        {processing ? 'Opening Paystack...' : 'Pay now'}
+                      </button>
+                    )}
                     <Link
                       to={`/legal/engagement/${selectedEngagement.id}`}
                       className="inline-flex items-center gap-2 mt-4 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-700"
