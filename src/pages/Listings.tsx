@@ -127,19 +127,14 @@ export default function Listings() {
       if (maxPrice) query = query.lte('price', parseInt(maxPrice));
       if (bedrooms) query = query.gte('bedrooms', parseInt(bedrooms));
       if (search) {
-        query = query.or(
-          `title.ilike.%${search}%,address.ilike.%${search}%,lga.ilike.%${search}%,description.ilike.%${search}%`
-        );
+        const term = '"%' + search.replace(/[\\"]/g, '\\$&') + '%"';
+        query = query.or(['title', 'address', 'lga', 'description'].map(c => c + '.ilike.' + term).join(','));
       }
 
       const sortColumn = sort === 'price_asc' || sort === 'price_desc'
         ? 'price'
-        : 'created_at';
+        : sort === 'recommended' ? 'rank_at' : 'created_at';
       const ascending = sort === 'price_asc';
-
-      if (sort === 'recommended') {
-        query = query.order('boost_views_eligible', { ascending: false });
-      }
 
       const { data, error: fetchError, count } = await query
         .order(sortColumn, { ascending, nullsFirst: false })
