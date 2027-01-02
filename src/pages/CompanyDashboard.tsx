@@ -52,6 +52,7 @@ export default function CompanyDashboard() {
   const [company, setCompany] = useState<CompanyRow | null>(null);
   const [activePlan, setActivePlan] = useState<CompanyPlan>(null);
   const [due, setDue] = useState(false);
+  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -92,7 +93,7 @@ export default function CompanyDashboard() {
 
     const { data: props } = await supabase
       .from('properties')
-      .select('id, title, status')
+      .select('id, title, status, branch_id')
       .eq('company_id', user.id)
       .is('deleted_at', null)
       .order('created_at', { ascending: false });
@@ -128,6 +129,21 @@ export default function CompanyDashboard() {
   }, [user]);
 
   useEffect(() => { load(); }, [load]);
+
+  const currentTab = params.get('tab');
+  useEffect(() => {
+    if (!user || currentTab !== 'listings') return;
+    void supabase.from('company_branches').select('id, name')
+      .eq('company_id', user.id).eq('is_active', true)
+      .then(({ data }) => setBranches(data || []));
+  }, [user, currentTab]);
+
+  const moveListing = async (id: string, branchId: string) => {
+    const { data, error } = await supabase.from('properties')
+      .update({ branch_id: branchId || null }).eq('id', id).select('id');
+    if (error || !data?.length) { showToast('Could not move listing', true); return; }
+    load();
+  };
 
   useEffect(() => {
     const q = username.trim().replace(/^@/, '').replace(/[%_,()*]/g, '');
@@ -358,11 +374,18 @@ export default function CompanyDashboard() {
               <p className="py-6 text-center text-sm text-white/35">No listings yet</p>
             ) : (
               <div className="divide-y divide-white/10">
-                {listings.map(l => (
-                  <Link key={l.id} to={'/property/' + l.id} className="flex items-center justify-between gap-3 py-4">
-                    <span className="truncate text-sm font-semibold text-white">{l.title}</span>
+                {listings.map((l: any) => (
+                  <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                    <Link to={'/property/' + l.id} className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{l.title}</Link>
+                    {activePlan === 'pro_max' && branches.length > 0 && (
+                      <select aria-label="Branch" value={l.branch_id || ''} onChange={e => void moveListing(l.id, e.target.value)}
+                        className="rounded-lg border border-white/10 bg-[#0B0D10] px-2 py-2 text-xs text-white">
+                        <option value="">No branch</option>
+                        {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      </select>
+                    )}
                     <span className="shrink-0 rounded-full bg-white/5 px-2.5 py-1 text-[11px] capitalize text-white/50">{l.status.replace('_', ' ')}</span>
-                  </Link>
+                  </div>
                 ))}
               </div>
             )}

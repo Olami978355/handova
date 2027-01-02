@@ -117,7 +117,10 @@ export default function Navbar() {
                   <LayoutDashboard className="w-4 h-4" />
                   Dashboard
                 </Link>
-                {['agent', 'landlord'].includes(profile?.role ?? '') && (
+                {profile?.role === 'agent' && (
+<Link to="/team" className="text-[13px] font-semibold text-paper/65 hover:text-paper">Team</Link>
+)}
+{['agent', 'landlord'].includes(profile?.role ?? '') && (
 <Link to="/business" className="text-[13px] font-semibold text-paper/65 hover:text-paper">Business</Link>
 )}
 {['company', 'agent', 'landlord'].includes(profile?.role ?? '') && (
@@ -263,7 +266,10 @@ export default function Navbar() {
                     >
                       <LayoutDashboard className="w-[18px] h-[18px] text-gold" /> Dashboard
                     </Link>
-                    {['agent', 'landlord'].includes(profile?.role ?? '') && (
+                    {profile?.role === 'agent' && (
+<Link to="/team" onClick={() => setIsOpen(false)} className="flex items-center gap-3 py-2.5 px-2.5 rounded-xl text-[14px] font-semibold text-paper hover:bg-white/5">Team</Link>
+)}
+{['agent', 'landlord'].includes(profile?.role ?? '') && (
 <Link to="/business" onClick={() => setIsOpen(false)} className="flex items-center gap-3 py-2.5 px-2.5 rounded-xl text-[14px] font-semibold text-paper hover:bg-white/5">Business</Link>
 )}
 {['company', 'agent', 'landlord'].includes(profile?.role ?? '') && (
