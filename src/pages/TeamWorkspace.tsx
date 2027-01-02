@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import BranchInspections from '../components/company/BranchInspections';
+import BranchReports from '../components/company/BranchReports';
 import CompanyCRM from '../components/company/CompanyCRM';
 import CompanyInstallmentDashboard from '../components/company/CompanyInstallmentDashboard';
 
@@ -46,6 +47,7 @@ export default function TeamWorkspace() {
   const tabs = [
     'listings',
     'inspections',
+    ...(item?.role === 'manager' ? ['reports'] : []),
     'customers',
     ...(item?.permissions?.view_financials ? ['payments'] : []),
   ];
@@ -87,6 +89,7 @@ export default function TeamWorkspace() {
                 ))}
               </section>
             )}
+            {tab === 'reports' && <BranchReports key={selected} branchId={selected} />}
             {tab === 'inspections' && <BranchInspections key={selected} branchId={selected} />}
             {tab === 'customers' && <CompanyCRM key={selected} companyId={companyId} />}
             {tab === 'payments' && <CompanyInstallmentDashboard key={selected} companyId={companyId} />}

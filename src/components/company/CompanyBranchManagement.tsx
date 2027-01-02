@@ -280,227 +280,98 @@ export default function CompanyBranchManagement({ companyId }: Props) {
       .filter(item => item.branch_id === branchId)
       .map(item => item.member_id);
 
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState('');
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    void supabase.from('properties').select('branch_id').eq('company_id', companyId).is('deleted_at', null)
+      .then(({ data }) => {
+        const next: Record<string, number> = {};
+        (data || []).forEach(row => { if (row.branch_id) next[row.branch_id] = (next[row.branch_id] || 0) + 1; });
+        setCounts(next);
+      });
+  }, [companyId]);
+
+  const field = 'w-full rounded-lg border border-white/10 bg-[#0B0D10] px-3 py-3 text-base text-white outline-none focus:border-gold/50 sm:text-sm';
+  const gold = 'rounded-lg bg-gold px-4 py-2.5 text-xs font-bold text-ink disabled:opacity-50';
+
   return (
-    <section className="space-y-5 rounded-2xl border border-white/10 bg-[#14181e] p-5 text-white sm:p-6">
-      <div>
-        <h2 className="text-lg font-semibold">Branches</h2>
-        
-      </div>
-
-      {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
-          {error}
-        </div>
-      )}
-
-      {notice && (
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300">
-          {notice}
-        </div>
-      )}
-
-      <form onSubmit={createBranch} className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-        <h3 className="text-sm font-semibold">Add a branch</h3>
-
-        <input
-          value={name}
-          onChange={event => setName(event.target.value)}
-          placeholder="Branch name"
-          maxLength={100}
-          required
-          className="w-full rounded-lg border border-white/10 bg-[#15171B] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]"
-        />
-
-        <input
-          value={address}
-          onChange={event => setAddress(event.target.value)}
-          placeholder="Address"
-          className="w-full rounded-lg border border-white/10 bg-[#15171B] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]"
-        />
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <input
-            value={city}
-            onChange={event => setCity(event.target.value)}
-            placeholder="City"
-            className="w-full rounded-lg border border-white/10 bg-[#15171B] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]"
-          />
-          <input
-            value={state}
-            onChange={event => setState(event.target.value)}
-            placeholder="State"
-            className="w-full rounded-lg border border-white/10 bg-[#15171B] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-[#D4AF37] px-4 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#B8952E] disabled:opacity-50"
-        >
-          {saving ? 'Saving...' : 'Create branch'}
+    <section className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-bold text-white">Branches</h2>
+        <button type="button" onClick={() => setAdding(!adding)} className="px-2 py-2 text-xs font-bold text-gold">
+          {adding ? 'Close' : 'Add branch'}
         </button>
-      </form>
-
-      <div className="space-y-3">
-        
-
-        {loading ? (
-          <p className="text-sm text-white/50">Loading branches...</p>
-        ) : branches.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-white/45">
-            No branches created yet.
-          </div>
-        ) : branches.map(branch => {
-          const branchAssignments = assignments.filter(
-            item => item.branch_id === branch.id
-          );
-
-          return (
-            <div key={branch.id} className="space-y-4 rounded-xl border border-white/10 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold">{branch.name}</p>
-                  <p className="mt-1 text-xs text-white/45">
-                    {[branch.address, branch.city, branch.state].filter(Boolean).join(', ') || 'No address added'}
-                  </p>
-                  <p className={`mt-2 text-xs ${branch.is_active ? 'text-emerald-300' : 'text-white/40'}`}>
-                    {branch.is_active ? 'Active' : 'Inactive'}
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void toggleBranch(branch)}
-                    disabled={saving}
-                    className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70 hover:border-[#D4AF37] disabled:opacity-50"
-                  >
-                    {branch.is_active ? 'Deactivate' : 'Activate'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void removeBranch(branch)}
-                    disabled={saving}
-                    className="rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-
-              <div className="border-t border-white/10 pt-4">
-                <h4 className="text-sm font-semibold">Branch team</h4>
-
-                {branchAssignments.length === 0 ? (
-                  <p className="mt-2 text-xs text-white/40">No team members assigned.</p>
-                ) : (
-                  <div className="mt-3 space-y-2">
-                    {branchAssignments.map(assignment => {
-                      const person = team.find(
-                        item => item.member_id === assignment.member_id
-                      );
-
-                      return (
-                        <div key={assignment.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.03] p-3">
-                          <div>
-                            <p className="text-sm font-medium">
-                              {person?.full_name || 'Team member'}
-                            </p>
-                            <p className="text-xs text-white/40">
-                              {person?.username ? `@${person.username} · ` : ''}
-                              {assignment.role === 'manager' ? 'Branch manager' : 'Staff'}
-                              {assignment.permissions.view_financials ? ' · Financial access' : ''}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => void removeAssignment(assignment)}
-                            disabled={saving}
-                            className="text-xs text-red-300 hover:text-red-200 disabled:opacity-50"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      );
-                    })}
+      </div>
+      {error && <p className="text-sm text-danger">{error}</p>}
+      {notice && <p className="text-sm text-white/60">{notice}</p>}
+      {adding && (
+        <form onSubmit={createBranch} className="grid gap-3 rounded-2xl border border-white/10 bg-[#14181e] p-5 sm:grid-cols-2">
+          <input className={field} placeholder="Branch name" maxLength={100} required value={name} onChange={e => setName(e.target.value)} />
+          <input className={field} placeholder="Address" value={address} onChange={e => setAddress(e.target.value)} />
+          <input className={field} placeholder="City" value={city} onChange={e => setCity(e.target.value)} />
+          <input className={field} placeholder="State" value={state} onChange={e => setState(e.target.value)} />
+          <button type="submit" disabled={saving} className={gold}>Create</button>
+        </form>
+      )}
+      {!loading && branches.length === 0 && <p className="py-8 text-center text-sm text-white/35">No branches yet</p>}
+      {branches.map(branch => {
+        const staff = assignments.filter(a => a.branch_id === branch.id);
+        const nameOf = (id: string | null) => team.find(p => p.member_id === id)?.full_name;
+        const open = openId === branch.id;
+        return (
+          <div key={branch.id} className="rounded-2xl border border-white/10 bg-[#14181e]">
+            <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? '' : branch.id)} className="flex w-full items-center justify-between gap-3 p-5 text-left">
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold text-white">{branch.name}{!branch.is_active && <span className="ml-2 text-xs text-white/35">Inactive</span>}</span>
+                <span className="block truncate text-xs text-white/40">{[branch.city, branch.state].filter(Boolean).join(', ')}</span>
+                <span className="mt-2 block text-xs text-white/60">Manager: {nameOf(branch.manager_user_id) || 'None'}</span>
+              </span>
+              <span className="shrink-0 text-right text-xs text-white/40">{counts[branch.id] || 0} listings<br />{staff.length} staff</span>
+            </button>
+            {open && (
+              <div className="space-y-4 border-t border-white/10 p-5">
+                {staff.map(a => (
+                  <div key={a.id} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="truncate text-white">{nameOf(a.member_id) || 'Team member'}
+                      <span className="ml-2 text-xs text-white/35">{a.role === 'manager' ? 'Manager' : 'Staff'}{a.permissions.view_financials ? ', sees money' : ''}</span>
+                    </span>
+                    <button type="button" disabled={saving} onClick={() => void removeAssignment(a)} className="px-2 py-2 text-xs text-danger">Remove</button>
+                  </div>
+                ))}
+                {branch.is_active && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <select aria-label="Member" className={field} value={selectedMembers[branch.id] || ''}
+                      onChange={e => setSelectedMembers(c => ({ ...c, [branch.id]: e.target.value }))}>
+                      <option value="">Select member</option>
+                      {team.filter(p => !assignedMemberIds(branch.id).includes(p.member_id)).map(p => (
+                        <option key={p.member_id} value={p.member_id}>{p.full_name || p.username}</option>
+                      ))}
+                    </select>
+                    <select aria-label="Role" className={field} value={roles[branch.id] || 'staff'}
+                      onChange={e => setRoles(c => ({ ...c, [branch.id]: e.target.value as 'manager' | 'staff' }))}>
+                      <option value="staff">Staff</option>
+                      <option value="manager">Manager</option>
+                    </select>
+                    {PERMISSIONS.map(([key, label]) => (
+                      <label key={key} className="flex items-center gap-2 text-xs text-white/70">
+                        <input type="checkbox" className="accent-[#D4AF37]" checked={Boolean(permissions[branch.id]?.[key])}
+                          onChange={e => updatePermission(branch.id, key, e.target.checked)} />
+                        {label}
+                      </label>
+                    ))}
+                    <button type="button" className={gold} disabled={saving || !selectedMembers[branch.id]} onClick={() => void saveAssignment(branch)}>Assign</button>
                   </div>
                 )}
-              </div>
-
-              {branch.is_active && (
-                <div className="space-y-3 border-t border-white/10 pt-4">
-                  <h4 className="text-sm font-semibold">Assign team member</h4>
-
-                  <select
-                    value={selectedMembers[branch.id] || ''}
-                    onChange={event => setSelectedMembers(current => ({
-                      ...current,
-                      [branch.id]: event.target.value,
-                    }))}
-                    className="w-full rounded-lg border border-white/10 bg-[#15171B] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]"
-                  >
-                    <option value="">Select member</option>
-                    {team
-                      .filter(person =>
-                        !assignedMemberIds(branch.id).includes(person.member_id)
-                      )
-                      .map(person => (
-                        <option key={person.member_id} value={person.member_id}>
-                          {person.full_name || person.username || person.member_id}
-                          {person.username ? ` (@${person.username})` : ''}
-                        </option>
-                      ))}
-                  </select>
-
-                  <select
-                    value={roles[branch.id] || 'staff'}
-                    onChange={event => setRoles(current => ({
-                      ...current,
-                      [branch.id]: event.target.value as 'manager' | 'staff',
-                    }))}
-                    className="w-full rounded-lg border border-white/10 bg-[#15171B] px-3 py-3 text-sm text-white outline-none focus:border-[#D4AF37]"
-                  >
-                    <option value="staff">Staff</option>
-                    <option value="manager">Branch manager</option>
-                  </select>
-
-                  <div className="rounded-lg border border-white/10 p-3">
-                    
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {PERMISSIONS.map(([key, label]) => (
-                        <label key={key} className="flex items-center gap-2 text-xs text-white/70">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(permissions[branch.id]?.[key])}
-                            onChange={event =>
-                              updatePermission(branch.id, key, event.target.checked)
-                            }
-                            className="accent-[#D4AF37]"
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </div>
-                    
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => void saveAssignment(branch)}
-                    disabled={saving || !selectedMembers[branch.id]}
-                    className="rounded-lg bg-[#D4AF37] px-4 py-2.5 text-sm font-semibold text-[#0B0D10] hover:bg-[#B8952E] disabled:opacity-50"
-                  >
-                    {saving ? 'Saving...' : 'Assign'}
-                  </button>
+                <div className="flex gap-4 border-t border-white/10 pt-3 text-xs">
+                  <button type="button" disabled={saving} onClick={() => void toggleBranch(branch)} className="py-2 text-white/50">{branch.is_active ? 'Deactivate' : 'Activate'}</button>
+                  <button type="button" disabled={saving} onClick={() => void removeBranch(branch)} className="py-2 text-danger">Delete</button>
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      
+              </div>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

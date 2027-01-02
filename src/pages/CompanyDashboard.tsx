@@ -1,4 +1,3 @@
-import CompanyLogo from '../components/company/CompanyLogo';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, ShieldCheck, UserPlus, Loader2 } from 'lucide-react';
@@ -317,7 +316,11 @@ export default function CompanyDashboard() {
       <style>{'@media (max-width:640px){.workspace input,.workspace select,.workspace textarea{font-size:16px!important}}'}</style>
 
       <header className="flex items-center gap-3">
-        <CompanyLogo companyId={user!.id} url={(company as any).logo_url} onDone={load} />
+        <Link to="/profile" aria-label="Change logo" className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/5">
+          {(company as any).logo_url
+            ? <img src={(company as any).logo_url} alt="" className="h-full w-full object-cover" />
+            : <Building2 className="h-5 w-5 text-gold" />}
+        </Link>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-xl font-extrabold tracking-tight text-white">{company.name}</h1>
