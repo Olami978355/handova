@@ -29,17 +29,7 @@ type Assignment = {
 type Props = { companyId: string };
 
 const PERMISSIONS = [
-  ['view_listings', 'View listings'],
-  ['manage_listings', 'Manage listings'],
-  ['view_deals', 'View deals'],
-  ['manage_deals', 'Manage deals'],
-  ['view_customers', 'View customers'],
-  ['manage_crm', 'Manage customer CRM'],
-  ['view_financials', 'View financial records'],
-  ['manage_financials', 'Manage financial records'],
-  ['view_reports', 'View reports'],
-  ['manage_staff', 'Manage staff'],
-  ['manage_inspections', 'Manage inspections'],
+  ['view_financials', 'Can see money'],
 ] as const;
 
 const EMPTY_PERMISSIONS: Record<string, boolean> = {};
@@ -476,9 +466,7 @@ export default function CompanyBranchManagement({ companyId }: Props) {
                   </select>
 
                   <div className="rounded-lg border border-white/10 p-3">
-                    <p className="mb-3 text-xs font-semibold text-white/70">
-                      Permissions
-                    </p>
+                    
                     <div className="grid gap-3 sm:grid-cols-2">
                       {PERMISSIONS.map(([key, label]) => (
                         <label key={key} className="flex items-center gap-2 text-xs text-white/70">

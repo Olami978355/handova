@@ -44,7 +44,7 @@ export default function TeamWorkspace() {
   const companyId = item?.company_branches.company_id;
   const tabs = [
     'listings',
-    ...(item && (item.role === 'manager' || item.permissions?.view_customers) ? ['customers'] : []),
+    'customers',
     ...(item?.permissions?.view_financials ? ['payments'] : []),
   ];
 
