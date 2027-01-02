@@ -145,6 +145,31 @@ serve(async (req) => {
     let payment = existing;
 
     if (payment) {
+      const check = await fetch('https://api.paystack.co/transaction/verify/' + encodeURIComponent(payment.paystack_reference),
+        { headers: { Authorization: 'Bearer ' + secret } });
+      const tx = (await check.json())?.data;
+      if (tx?.status === 'success') {
+        if (tx.reference !== payment.paystack_reference || tx.currency !== 'NGN' || Number(tx.amount) !== Number(payment.amount_kobo)) {
+          return respond({ error: 'You have paid, but the amount does not match. Do not pay again.' }, 409);
+        }
+        const { error: doneError } = await admin.rpc('complete_legal_service_payment', {
+          p_reference: payment.paystack_reference,
+          p_transaction_id: Number(tx.id),
+          p_subaccount_code: tx.subaccount?.subaccount_code,
+          p_split_subaccount_kobo: Number(tx.fees_split?.subaccount),
+          p_split_integration_kobo: Number(tx.fees_split?.integration),
+          p_split_paystack_kobo: Number(tx.fees_split?.paystack),
+          p_paystack_fee_kobo: Number(tx.fees),
+          p_processing_fee_kobo: Number(payment.processing_fee_ngn) * 100,
+        });
+        if (doneError) {
+          return respond({ error: 'Paid, not recorded: ' + doneError.message + ' ' + JSON.stringify(tx.fees_split) }, 409);
+        }
+        return respond({ already_paid: true, engagement_id: engagement.id });
+      }
+    }
+
+    if (payment) {
       if (
         Number(payment.lawyer_fee_ngn) !== lawyerFee ||
         Number(payment.platform_fee_ngn) !== platformFee ||
