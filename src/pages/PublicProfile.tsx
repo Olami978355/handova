@@ -287,7 +287,6 @@ export default function PublicProfile() {
                           {affiliation.verification_status === 'verified' ? (
                             <span className="inline-flex items-center gap-1 text-[#D4AF37]">
                               <BadgeCheck className="w-3 h-3" />
-                              Verified company
                             </span>
                           ) : (
                             <span className="text-[#96938A]">

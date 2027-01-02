@@ -31,7 +31,6 @@ export default function AffiliateBadge({ userId }: { userId: string }) {
               ) : (
                 <span className="block py-1 text-sm font-bold text-white">{c.name}</span>
               )}
-              <span className="block text-[11px] text-white/40">Verified company</span>
             </span>
           )}
         </span>
