@@ -24,7 +24,7 @@ export const useMessages = (conversationId?: string, propertyId?: string) => {
     try {
       const { data: rawMessages, error } = await supabase
         .from('messages')
-        .select('id, conversation_id, sender_id, content, message_type, custom_deal_offer_id, read, created_at, edited_at, deleted_for_everyone, deleted_for, quoted_message_id, media_url, media_type, property_id')
+        .select('id, conversation_id, sender_id, content, message_type, custom_deal_offer_id, read, created_at, edited_at, deleted_for_everyone, deleted_for, quoted_message_id, media_url, media_type, property_id, legal_offer_id')
         .eq('conversation_id', conversationId)
         .order('created_at', { ascending: true });
 

@@ -122,7 +122,7 @@ export const ChatList: React.FC<ChatListProps> = ({ onSelect, selectedId }) => {
               const other = conv.participants?.[0];
               const prop = conv.properties;
               const legalRequest = conv.legal_service_requests;
-              const isLegalConversation = !!conv.legal_request_id;
+              const isLegalConversation = !!(conv.legal_request_id || (conv as any).legal_lawyer_id);
               const isSelected = selectedId === conv.id;
               // Only show badge when count is a real number > 0
               const unreadCount = conv.unread_count && conv.unread_count > 0

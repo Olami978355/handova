@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Search, Scale, MapPin } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -23,6 +23,14 @@ interface LawyerListing {
 type SpecialtyFilter = 'all' | 'tenancy' | 'property_title';
 
 export default function LawyerDirectory() {
+  const navigate = useNavigate();
+  const openChat = async (lawyerId: string) => {
+    const { data: session } = await supabase.auth.getSession();
+    if (!session.session) return navigate('/login');
+    const { data, error } = await supabase.rpc('handova_open_legal_chat', { p_lawyer: lawyerId });
+    if (error) return window.alert(error.message);
+    navigate('/messages?id=' + data);
+  };
   const [lawyers, setLawyers] = useState<LawyerListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -278,12 +286,13 @@ export default function LawyerDirectory() {
                     </p>
                   </div>
 
-                  <Link
-                    to={`/legal/request/${lawyer.user_id}`}
-                    className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-medium text-white hover:bg-slate-700 transition-colors"
+                  <button
+                    type="button"
+                    onClick={() => openChat(lawyer.user_id)}
+                    className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-medium text-white hover:bg-slate-700"
                   >
-                    Start a legal request
-                  </Link>
+                    Message
+                  </button>
                 </article>
               ))}
             </div>

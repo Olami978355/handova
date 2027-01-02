@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { formatRelativeTime } from '../../utils/format';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { QuoteCard, QuoteButton } from './LegalQuote';
 
 interface ChatWindowProps {
   conversationId?: string;
@@ -629,7 +630,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
                   >
                     <div className={`relative flex flex-col ${isMe ? 'items-end' : 'items-start'} ${isCustomDeal ? 'max-w-[85%]' : 'max-w-[78%]'}`}>
-                      {isCustomDeal && msg.custom_deal_offer ? (
+                      {(msg as any).legal_offer_id && !isDeleted ? (
+                        <QuoteCard offerId={(msg as any).legal_offer_id} />
+                      ) : isCustomDeal && msg.custom_deal_offer ? (
                         <DealOfferCard
                           offer={msg.custom_deal_offer}
                           isMe={isMe}
@@ -851,6 +854,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               </button>
             </div>
           )}
+          {resolvedConversationId && <QuoteButton key={resolvedConversationId} conversationId={resolvedConversationId} />}
           {offPlatformWarning && (
             <div className="flex items-start gap-2 mb-2 px-3 py-2 bg-gold/8 border border-gold/20 rounded-xl">
               <AlertCircle className="w-3.5 h-3.5 text-gold flex-shrink-0 mt-0.5" />
