@@ -22,6 +22,7 @@ const CRITICAL_TRANSACTION_TYPES = new Set([
 const EMAIL_TYPES = new Set([
   ...CRITICAL_TRANSACTION_TYPES,
   'deal_created',
+  'subscription_reminder',
   'interested',
   'declined',
   'verification_approved',
